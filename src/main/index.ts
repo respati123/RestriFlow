@@ -292,7 +292,7 @@ function isExternalLink(url: string): boolean {
 }
 
 function createWindow(): void {
-  const appTitle = app.isPackaged ? 'API Documentation' : 'API Documentation (DEVELOPMENT)'
+  const appTitle = app.isPackaged ? 'RestriFlow' : 'RestriFlow (DEVELOPMENT)'
   const window = new BrowserWindow({
     title: appTitle,
     width: 1440,
@@ -755,8 +755,8 @@ ipcMain.handle(CHANNELS.ai.connect, async (event, ...args: unknown[]) => {
 function showAbout(): void {
   const options = {
     type: 'info' as const,
-    title: 'About API Documentation',
-    message: 'API Documentation',
+    title: 'About RestriFlow',
+    message: 'RestriFlow',
     detail: `Version ${app.getVersion()}`,
   }
   if (mainWindow && !mainWindow.isDestroyed()) void dialog.showMessageBox(mainWindow, options)
@@ -775,7 +775,7 @@ function buildApplicationMenu(): Menu {
       submenu: [
         { label: 'Connect MCP…', click: () => sendToWindow(CHANNELS.menu.connectAi) },
         { type: 'separator' },
-        { label: 'About API Documentation', click: showAbout },
+        { label: 'About RestriFlow', click: showAbout },
       ],
     },
   ])

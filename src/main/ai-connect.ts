@@ -6,11 +6,11 @@ import { delimiter, dirname, join } from 'node:path'
 import { isRecord } from '../renderer/src/shared/utils/record'
 import { findOnPath, type NodeRuntimePaths, readNodeRuntime } from './node-runtime'
 
-// Connects the local API Documentation MCP server to AI clients. The MCP server is
+// Connects the local RestriFlow MCP server to AI clients. The MCP server is
 // started by the client with the app's own Node runtime, so it works without the
 // user's shell PATH.
 
-export const mcpServerName = 'api-documentation'
+export const mcpServerName = 'restriflow'
 const mcpPackage = 'api-documentation-mcp@latest'
 
 export type AiToolId = 'codex' | 'claude-cli' | 'claude-desktop' | 'antigravity' | 'gemini'
@@ -267,7 +267,7 @@ async function connectClaudeDesktop(runtime: NodeRuntimePaths, onLine: AiLogLine
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, `${JSON.stringify(config, null, 2)}\n`)
   onLine(`Wrote ${path}`)
-  onLine('Restart Claude Desktop to load the API Documentation tools.')
+  onLine('Restart Claude Desktop to load the RestriFlow tools.')
 }
 
 export async function connectAiTool(userDataDir: string, runtime: NodeRuntimePaths, id: AiToolId, onLine: AiLogLine): Promise<void> {
