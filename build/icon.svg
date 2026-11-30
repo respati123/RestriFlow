@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="RestriFlow">
+  <rect width="512" height="512" rx="112" fill="#2563eb"/>
+  <rect x="128" y="150" width="256" height="60" rx="30" fill="#ffffff"/>
+  <rect x="128" y="226" width="192" height="60" rx="30" fill="#ffffff"/>
+  <rect x="128" y="302" width="128" height="60" rx="30" fill="#ffffff"/>
+  <circle cx="384" cy="332" r="30" fill="#93c5fd"/>
+</svg>

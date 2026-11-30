@@ -16,7 +16,7 @@
     "signInFailed": "Could not complete sign-in."
   },
   "topbar": {
-    "wordmark": "API Documentation",
+    "wordmark": "RestriFlow",
     "account": "Account",
     "newCloudWorkspace": "New cloud workspace",
     "team": "Team",

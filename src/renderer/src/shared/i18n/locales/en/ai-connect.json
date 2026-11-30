@@ -1,7 +1,7 @@
 {
   "dialog": {
     "title": "Connect MCP",
-    "description": "Let Codex, Antigravity, Claude Desktop, Claude CLI, or Gemini CLI read and edit your local API collections through the API Documentation MCP server.",
+    "description": "Let Codex, Antigravity, Claude Desktop, Claude CLI, or Gemini CLI read and edit your local API collections through the RestriFlow MCP server.",
     "note": "Connecting replaces any existing \"api-documentation\" entry in that tool's settings. Restart Claude Desktop after connecting.",
     "logLabel": "Setup log",
     "errorFallback": "Something went wrong."

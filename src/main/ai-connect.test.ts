@@ -28,7 +28,7 @@ describe('windowsCommandLine', () => {
   })
 
   it('leaves plain parts unquoted', () => {
-    expect(windowsCommandLine('codex.cmd', ['mcp', 'remove', 'api-documentation'])).toBe('codex.cmd mcp remove api-documentation')
+    expect(windowsCommandLine('codex.cmd', ['mcp', 'remove', 'restriflow'])).toBe('codex.cmd mcp remove restriflow')
   })
 
   it('quotes cmd.exe special characters', () => {
@@ -64,8 +64,8 @@ describe('config file locations per operating system', () => {
 describe('agy mcp commands', () => {
   it('removes the old entry, then adds this app as the server, with the command after --', () => {
     expect(agyMcpCommands(['/app/node', '/app/npx-cli.js', '-y', 'api-documentation-mcp@latest'])).toEqual({
-      remove: ['mcp', 'remove', 'api-documentation'],
-      add: ['mcp', 'add', 'api-documentation', '--', '/app/node', '/app/npx-cli.js', '-y', 'api-documentation-mcp@latest'],
+      remove: ['mcp', 'remove', 'restriflow'],
+      add: ['mcp', 'add', 'restriflow', '--', '/app/node', '/app/npx-cli.js', '-y', 'api-documentation-mcp@latest'],
     })
   })
 })
@@ -77,8 +77,8 @@ describe('Gemini CLI', () => {
 
   it('removes and adds this app in the user scope, with the command after the name and no -- separator', () => {
     expect(geminiMcpCommands(['/app/node', '/app/npx-cli.js', '-y', 'api-documentation-mcp@latest'])).toEqual({
-      remove: ['mcp', 'remove', '-s', 'user', 'api-documentation'],
-      add: ['mcp', 'add', '-s', 'user', 'api-documentation', '/app/node', '/app/npx-cli.js', '-y', 'api-documentation-mcp@latest'],
+      remove: ['mcp', 'remove', '-s', 'user', 'restriflow'],
+      add: ['mcp', 'add', '-s', 'user', 'restriflow', '/app/node', '/app/npx-cli.js', '-y', 'api-documentation-mcp@latest'],
     })
   })
 })
