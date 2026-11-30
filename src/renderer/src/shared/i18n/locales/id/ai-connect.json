@@ -1,7 +1,7 @@
 {
   "dialog": {
     "title": "Hubungkan MCP",
-    "description": "Izinkan Codex, Antigravity, Claude Desktop, Claude CLI, atau Gemini CLI membaca dan mengedit koleksi API lokal kamu lewat server MCP API Documentation.",
+    "description": "Izinkan Codex, Antigravity, Claude Desktop, Claude CLI, atau Gemini CLI membaca dan mengedit koleksi API lokal kamu lewat server MCP RestriFlow.",
     "note": "Menghubungkan akan mengganti entri \"api-documentation\" yang sudah ada di pengaturan alat itu. Restart Claude Desktop setelah terhubung.",
     "logLabel": "Log penyiapan",
     "errorFallback": "Terjadi kesalahan."
