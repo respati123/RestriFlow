@@ -48,7 +48,8 @@
     "mac": {
       "target": [
         "dmg",
-        "pkg"
+        "pkg",
+        "zip"
       ],
       "category": "public.app-category.developer-tools"
     },
