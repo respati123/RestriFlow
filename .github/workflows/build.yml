@@ -1,26 +1,20 @@
 name: Build desktop app
 
 # Builds installers for Linux, macOS, and Windows and uploads them as workflow artifacts.
-# Runs on push to main, manual dispatch, or when called by create-release.yml.
+# Triggered on version tags (v*) to build and create a draft GitHub release, or manually via workflow_dispatch.
 on:
   push:
-    branches:
-      - main
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       version:
         description: 'Version to stamp in package.json (optional, e.g. 0.1.22)'
         required: false
         type: string
-  workflow_call:
-    inputs:
-      version:
-        description: 'Version to stamp in package.json (optional)'
-        required: false
-        type: string
 
 permissions:
-  contents: read
+  contents: write
   packages: read
 
 concurrency:
@@ -76,12 +70,15 @@ jobs:
         with:
           bun-version: 1.4.2
 
-      - name: Set the version if provided
-        if: inputs.version != ''
+      - name: Set the version from tag or input
+        if: inputs.version != '' || github.ref_type == 'tag'
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
-        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="${INPUT_VERSION:-${REF_NAME#v}}"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - run: bun install --frozen-lockfile
         env:
@@ -94,3 +91,34 @@ jobs:
           name: installers-${{ matrix.artifact }}
           path: ${{ matrix.path }}
           if-no-files-found: error
+
+  draft-release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: installers
+          merge-multiple: true
+
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if is_draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft); then
+            if [ "$is_draft" != "true" ]; then
+              echo "$TAG is already published. Its installers are left as they are."; exit 1
+            fi
+            gh release upload "$TAG" installers/* --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" installers/* \
+              --repo "$REPO" \
+              --verify-tag \
+              --title "$TAG" \
+              --generate-notes \
+              --draft
+          fi
