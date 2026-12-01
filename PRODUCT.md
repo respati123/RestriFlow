@@ -30,7 +30,7 @@ Desktop users work with collections, request parameters and bodies, response con
 
 ## Brand Commitments
 
-The current product name shown in the interfaces is API Documentation. No additional brand requirements were confirmed.
+The current product name shown in the interfaces is RestriFlow. No additional brand requirements were confirmed.
 
 ## Evidence on Hand
 

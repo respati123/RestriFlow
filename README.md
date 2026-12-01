@@ -1,4 +1,4 @@
-# API Documentation (desktop)
+# RestriFlow (desktop)
 
 Electron desktop app for editing local API collections, sending requests, documenting endpoints, and syncing workspaces with the cloud portal.
 

@@ -28,7 +28,7 @@ export function generatedHeaders(request: RequestNode, labels: GeneratedHeaderLa
   const generated: GeneratedHeader[] = []
   if (!enabledHeader(headers, 'Accept')) generated.push({ name: 'Accept', value: '*/*' })
   if (!enabledHeader(headers, 'Host')) generated.push({ name: 'Host', value: labels.hostValue })
-  if (!enabledHeader(headers, 'User-Agent')) generated.push({ name: 'User-Agent', value: 'API-Documentation/0.1.0' })
+  if (!enabledHeader(headers, 'User-Agent')) generated.push({ name: 'User-Agent', value: 'RestriFlow/0.1.0' })
 
   const mode = effectiveBodyMode(request)
   const customContentType = enabledHeader(headers, 'Content-Type')

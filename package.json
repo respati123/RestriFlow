@@ -1,5 +1,5 @@
 {
-  "name": "api-documentation-bit",
+  "name": "restriflow",
   "version": "0.1.22",
   "private": true,
   "type": "module",
@@ -59,17 +59,17 @@
       ]
     },
     "deb": {
-      "maintainer": "API Documentation <no-reply@example.test>"
+      "maintainer": "RestriFlow <no-reply@example.test>"
     },
     "publish": [
       {
         "provider": "github",
         "owner": "respati123",
-        "repo": "api-documentation-desktop",
+        "repo": "RestriFlow",
         "releaseType": "release"
       }
     ],
-    "artifactName": "api-documentation-${version}.${ext}"
+    "artifactName": "RestriFlow-${version}.${ext}"
   },
   "dependencies": {
     "@fontsource/fira-code": "^5.3.0",

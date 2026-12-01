@@ -355,7 +355,7 @@ ipcMain.handle(CHANNELS.request.send, async (event, ...args: unknown[]) => {
     if (header.enabled && header.name.trim()) headers.append(header.name.trim(), header.value)
   }
   if (!headers.has('Accept')) headers.set('Accept', '*/*')
-  if (!headers.has('User-Agent')) headers.set('User-Agent', 'API-Documentation/0.1.0')
+  if (!headers.has('User-Agent')) headers.set('User-Agent', 'RestriFlow/0.1.0')
   const auth = request.auth ?? { type: 'none' as const }
   if (auth.type === 'bearer' && auth.token) headers.set('Authorization', `Bearer ${auth.token}`)
   if (auth.type === 'basic' && (auth.username || auth.password))
