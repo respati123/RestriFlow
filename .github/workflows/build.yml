@@ -1,0 +1,96 @@
+name: Build desktop app
+
+# Builds installers for Linux, macOS, and Windows and uploads them as workflow artifacts.
+# Runs on push to main, manual dispatch, or when called by create-release.yml.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to stamp in package.json (optional, e.g. 0.1.22)'
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version to stamp in package.json (optional)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            script: dist:linux
+            artifact: linux
+            path: |
+              release/*.AppImage
+              release/*.deb
+              release/latest-linux.yml
+          - os: macos-latest
+            script: dist:mac
+            artifact: macos
+            path: |
+              release/*.dmg
+              release/*.pkg
+              release/*.zip
+              release/*.zip.blockmap
+              release/latest-mac.yml
+          - os: windows-latest
+            script: dist:win
+            artifact: windows
+            path: |
+              release/*.exe
+              release/*.exe.blockmap
+              release/latest.yml
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      # Repository variables (Settings > Secrets and variables > Actions > Variables).
+      # They are baked into the build, so set them to the production URLs.
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_CLOUD_URL: ${{ vars.VITE_CLOUD_URL }}
+      # Unsigned builds: stop electron-builder from looking for a signing certificate.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Set the version if provided
+        if: inputs.version != ''
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      - run: bun install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: bun run ${{ matrix.script }} --publish never
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installers-${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error

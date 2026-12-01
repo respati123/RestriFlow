@@ -1,0 +1,104 @@
+name: Create draft release
+
+# Runs when a tag vX.Y.Z is pushed on a commit in main, or manually with a tag input.
+# Verifies checks, calls build.yml for all platforms, and attaches installers to a DRAFT GitHub release.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag on main to build and create draft release (e.g. v0.1.22)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: read
+
+concurrency:
+  group: create-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Read the version from the tag
+        id: tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Tag must look like v0.1.5, got: $TAG"; exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "Tag $TAG is not on main."; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+
+      - run: bun install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run i18n-check
+      - run: bun run test
+
+  build:
+    needs: check
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets: inherit
+
+  draft-release:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: installers
+          merge-multiple: true
+
+      # A re-run finds the draft an earlier attempt left and replaces its files. --clobber deletes before it uploads,
+      # so a published release is refused.
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          if is_draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft); then
+            if [ "$is_draft" != "true" ]; then
+              echo "$TAG is already published. Its installers are left as they are."; exit 1
+            fi
+            gh release upload "$TAG" installers/* --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" installers/* \
+              --repo "$REPO" \
+              --verify-tag \
+              --title "$TAG" \
+              --generate-notes \
+              --draft
+          fi
