@@ -690,11 +690,11 @@ function setupAutoUpdate(): void {
       sendUpdateStatus({ state: 'error', version: latestUpdateStatus.version, message: error.message })
     }
   })
-  // Skip while an update is already found or downloading, and never check twice within a minute
-  // (window focus and the timer can fire close together).
+  // Skip while an update is already downloading or downloaded, and never check twice within a minute
+  // (window focus and the timer can fire close together). Keep checking when 'available' so a newer release replaces it.
   let lastCheckAt = 0
   checkForUpdatesNow = () => {
-    if (latestUpdateStatus && ['available', 'downloading', 'downloaded'].includes(latestUpdateStatus.state)) return
+    if (latestUpdateStatus && ['downloading', 'downloaded'].includes(latestUpdateStatus.state)) return
     if (Date.now() - lastCheckAt < minUpdateCheckGapMs) return
     lastCheckAt = Date.now()
     void autoUpdater.checkForUpdates().catch((error) => console.error('Auto-update check failed:', error))
@@ -703,11 +703,20 @@ function setupAutoUpdate(): void {
   setInterval(() => checkForUpdatesNow?.(), updateCheckIntervalMs).unref()
 }
 
-ipcMain.handle(CHANNELS.update.download, (event, ...args: unknown[]) => {
+ipcMain.handle(CHANNELS.update.download, async (event, ...args: unknown[]) => {
   assertTrustedSender(event)
-  const [version] = z.tuple([z.string()]).parse(args)
+  const [requestedVersion] = z.tuple([z.string()]).parse(args)
+  if (latestUpdateStatus && ['downloading', 'downloaded'].includes(latestUpdateStatus.state)) return
+  // Refresh the feed before downloading so an already-open app jumps straight to the newest release.
+  let targetVersion = requestedVersion
+  try {
+    const result = await autoUpdater.checkForUpdates()
+    if (result?.updateInfo.version) targetVersion = result.updateInfo.version
+  } catch (error) {
+    console.error('Auto-update check before download failed:', error)
+  }
   // Show the progress dialog immediately, before the first progress event arrives.
-  latestUpdateStatus = { state: 'downloading', version, percent: 0 }
+  latestUpdateStatus = { state: 'downloading', version: targetVersion, percent: 0 }
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(CHANNELS.update.status, latestUpdateStatus)
   void autoUpdater.downloadUpdate().catch((error: Error) => console.error('Auto-update download failed:', error))
 })
