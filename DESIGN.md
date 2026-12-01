@@ -1,5 +1,5 @@
 ---
-name: API Documentation Workbench
+name: RestriFlow Workbench
 description: Dense desktop workbench for building, sending, and documenting HTTP API requests. Neutral dark surfaces, Blurple for focus and selection, electric green only for Send.
 colors:
   chrome: '#0f1014'

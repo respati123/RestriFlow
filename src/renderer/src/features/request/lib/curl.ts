@@ -14,7 +14,7 @@ export function buildCurlCommand(request: RequestNode): string {
       headers.set(header.name.trim().toLowerCase(), { name: header.name.trim(), value: header.value })
   }
   if (!headers.has('accept')) headers.set('accept', { name: 'Accept', value: '*/*' })
-  if (!headers.has('user-agent')) headers.set('user-agent', { name: 'User-Agent', value: 'API-Documentation/0.1.0' })
+  if (!headers.has('user-agent')) headers.set('user-agent', { name: 'User-Agent', value: 'RestriFlow/0.1.0' })
 
   let targetUrl = request.url
   try {
