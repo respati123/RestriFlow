@@ -13,6 +13,7 @@ import { connectAiTool, getAiConnectStatus, installCli } from './ai-connect'
 import { appendCrashLog, clearUncleanExitMarker, errorDetail, takeUncleanExitMarker } from './crash-log'
 import { assertTrustedSender, isTrustedPage } from './ipc-guard'
 import { installNodeRuntime, type NodeRuntimePaths, readNodeRuntime } from './node-runtime'
+import { dropCopiedSchemasFromLargeRows } from './oversized-rows'
 import { listSavedResponses, readSavedResponse, saveResponse, storeIdSchema } from './response-store'
 import { runScript } from './scripts/script-engine'
 import { attemptMatches, openSignInBox, parseSignInLink, type SignInAttempt, signInUrl, startSignInAttempt } from './sign-in'
@@ -225,6 +226,7 @@ function database(): DatabaseSync {
       CREATE TABLE IF NOT EXISTS secrets (key TEXT PRIMARY KEY, value BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
+    dropCopiedSchemasFromLargeRows(localDatabase)
   }
   return localDatabase
 }
