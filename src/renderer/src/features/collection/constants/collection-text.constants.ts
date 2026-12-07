@@ -21,6 +21,7 @@ export const COLLECTION_TEXT = {
     deleteFolder: 'menu.deleteFolder',
     deleteRequest: 'menu.deleteRequest',
     duplicateRequest: 'menu.duplicateRequest',
+    importOpenApi: 'menu.importOpenApi',
   },
   createDialog: {
     title: 'createDialog.title',

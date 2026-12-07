@@ -138,6 +138,7 @@ export function WorkspaceView(props: WorkspaceViewProps): ReactElement {
         onOpenChange={props.setOpenApiDialogOpen}
         tree={props.tree}
         workspaceName={sidebar.openApiWorkspaceName}
+        targetName={props.openApiTargetName}
         readOnly={Boolean(props.isReadOnly)}
         onImport={props.importTree}
       />

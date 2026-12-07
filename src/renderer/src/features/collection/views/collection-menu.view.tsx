@@ -18,10 +18,12 @@ export function CollectionMenuView({
   deleteFolder,
   deleteRequest,
   duplicateRequest,
+  importOpenApi,
   onCreateFolder,
   onCreateRequest,
   onRename,
   onDuplicate,
+  onImportOpenApi,
   onDelete,
   onDismiss,
 }: CollectionMenuViewProps): ReactElement {
@@ -43,6 +45,9 @@ export function CollectionMenuView({
         </DropdownMenuItem>
         {targetKind === 'folder' && (
           <>
+            <DropdownMenuItem data-testid="collection-menu-import-openapi" onSelect={onImportOpenApi}>
+              {importOpenApi}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem data-testid="collection-menu-rename" onSelect={onRename}>
               {renameFolder}

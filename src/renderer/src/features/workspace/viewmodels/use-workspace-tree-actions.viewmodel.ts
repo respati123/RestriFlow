@@ -59,18 +59,18 @@ export function useWorkspaceTreeActionsViewModel(input: TreeActionsInput) {
     setExpandedFolders((current) => new Set(current).add(folder.id))
   }
 
-  // An OpenAPI import adds its folders and opens its first request.
-  function importTree(imported: ApiNode[]) {
-    setTree((current) => [...current, ...imported])
+  // An OpenAPI import adds its folders, at the top or inside parentId, and opens its first request.
+  function importTree(imported: ApiNode[], parentId = '') {
+    setTree((current) => imported.reduce((nodes, node) => addToTree(nodes, parentId, node), current))
     const importedRequestId = firstRequestId(imported)
     if (importedRequestId) {
       const tab: WorkspaceTab = { kind: 'request', id: importedRequestId }
       setWorkspaceTabs((current) => [...current.filter((item) => workspaceTabKey(item) !== workspaceTabKey(tab)), tab])
       setActiveWorkspaceTabKey(workspaceTabKey(tab))
       setSelectedRequestId(importedRequestId)
-      setSelectedFolderId(findParentFolder(imported, importedRequestId))
+      setSelectedFolderId(findParentFolder(imported, importedRequestId) || parentId)
     }
-    const folders = new Set<string>()
+    const folders = new Set<string>(parentId ? [parentId] : [])
     const collectFolders = (nodes: ApiNode[]) =>
       nodes.forEach((node) => {
         if (node.kind === 'folder') {

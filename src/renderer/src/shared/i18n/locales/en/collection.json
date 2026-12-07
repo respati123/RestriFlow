@@ -20,7 +20,8 @@
     "renameFolder": "Rename folder",
     "deleteFolder": "Delete folder",
     "deleteRequest": "Delete request",
-    "duplicateRequest": "Duplicate request"
+    "duplicateRequest": "Duplicate request",
+    "importOpenApi": "Import OpenAPI here"
   },
   "createDialog": {
     "title": "Create folder",

@@ -74,6 +74,12 @@ export function useWorkspaceViewModel() {
   const [activeEnvironmentId, setActiveEnvironmentId] = useState<string | null>(null)
   const [variablesDialogOpen, setVariablesDialogOpen] = useState(false)
   const [openApiDialogOpen, setOpenApiDialogOpen] = useState(false)
+  // The folder an OpenAPI import goes into; empty means the top of the collection.
+  const [openApiTargetFolderId, setOpenApiTargetFolderId] = useState('')
+  const openOpenApi = (folderId = '') => {
+    setOpenApiTargetFolderId(folderId)
+    setOpenApiDialogOpen(true)
+  }
   const [quickEditTarget, setQuickEditTarget] = useState<{ name: string; sourceValue: string } | null>(null)
   const [secureStorageAvailable, setSecureStorageAvailable] = useState(true)
   const [localWorkspaces, setLocalWorkspaces] = useState<LocalWorkspace[]>([])
@@ -678,6 +684,7 @@ export function useWorkspaceViewModel() {
       openRequest: openRequestTab,
       openDocs: openDocsTab,
       createFolder: createFolderInTree,
+      importOpenApiInto: openOpenApi,
       createRequest,
       renameFolder: renameFolderInTree,
       deleteItem,
@@ -726,7 +733,7 @@ export function useWorkspaceViewModel() {
     isReadOnly: Boolean(isReadOnly),
     collectionWidth,
     onActivateWorkspace: activateWorkspace,
-    onOpenOpenApi: () => setOpenApiDialogOpen(true),
+    onOpenOpenApi: () => openOpenApi(),
     onCreateEnvironment: variablesDialog.createEnvironment,
     onRenameEnvironment: variablesDialog.renameEnvironment,
     onDuplicateEnvironment: variablesDialog.duplicateEnvironment,
@@ -787,7 +794,7 @@ export function useWorkspaceViewModel() {
     onOpenVariables: () => setVariablesDialogOpen(true),
     onEnvironmentChange: updateActiveEnvironment,
     onOpenRequest: openRequestTab,
-    onOpenOpenApi: () => setOpenApiDialogOpen(true),
+    onOpenOpenApi: () => openOpenApi(),
   })
   return {
     chrome,
@@ -800,7 +807,8 @@ export function useWorkspaceViewModel() {
     commitDialog,
     mergeDialog,
     discardDialog,
-    importTree,
+    importTree: (imported: ApiNode[]) => importTree(imported, openApiTargetFolderId),
+    openApiTargetName: treeIndex.nodeById.get(openApiTargetFolderId)?.name ?? '',
     statusText,
     requestWorkbench,
     collectionWidth,
