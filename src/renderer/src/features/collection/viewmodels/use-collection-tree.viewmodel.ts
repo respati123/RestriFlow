@@ -19,6 +19,7 @@ export type CollectionActions = {
   openRequest: (requestId: string) => void
   openDocs: (requestId: string) => void
   createFolder: (parentId: string, name: string) => void
+  importOpenApiInto: (folderId: string) => void
   createRequest: (folderId: string) => void
   renameFolder: (folderId: string, name: string) => void
   deleteItem: (id: string) => void
@@ -180,6 +181,13 @@ export function useCollectionTreeViewModel(input: CollectionInput) {
     actions.createRequest(parentFolderId)
   }
 
+  function handleImportOpenApiFromMenu() {
+    if (!contextMenu?.targetNodeId) return
+    const { targetNodeId } = contextMenu
+    setContextMenu(null)
+    actions.importOpenApiInto(targetNodeId)
+  }
+
   function handleDuplicateFromMenu() {
     if (!contextMenu?.targetNodeId) return
     const { targetNodeId } = contextMenu
@@ -279,6 +287,8 @@ export function useCollectionTreeViewModel(input: CollectionInput) {
           deleteFolder: t(COLLECTION_TEXT.menu.deleteFolder),
           deleteRequest: t(COLLECTION_TEXT.menu.deleteRequest),
           duplicateRequest: t(COLLECTION_TEXT.menu.duplicateRequest),
+          importOpenApi: t(COLLECTION_TEXT.menu.importOpenApi),
+          onImportOpenApi: handleImportOpenApiFromMenu,
           onDuplicate: handleDuplicateFromMenu,
           onCreateFolder: () => openCreateFolder(contextMenu.parentFolderId),
           onCreateRequest: handleCreateRequestFromMenu,

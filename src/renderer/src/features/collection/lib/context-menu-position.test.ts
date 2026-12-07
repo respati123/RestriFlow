@@ -4,10 +4,10 @@ import { contextMenuHeight, menuPositionAtAnchor, menuPositionAtPointer, menuWid
 const viewport = { width: 1000, height: 700 }
 
 describe('contextMenuHeight', () => {
-  it('is shortest for the root, and the same for a request and a folder, which both list four items', () => {
+  it('is shortest for the root, then a request with four items, then a folder with five', () => {
     expect(contextMenuHeight(null)).toBe(92)
     expect(contextMenuHeight('request')).toBe(168)
-    expect(contextMenuHeight('folder')).toBe(168)
+    expect(contextMenuHeight('folder')).toBe(206)
   })
 })
 

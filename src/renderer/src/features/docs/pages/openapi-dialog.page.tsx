@@ -8,6 +8,7 @@ export function OpenApiDialog(props: {
   onOpenChange: (open: boolean) => void
   tree: ApiNode[]
   workspaceName: string
+  targetName?: string
   readOnly: boolean
   onImport: (tree: ApiNode[]) => void
 }): ReactElement {

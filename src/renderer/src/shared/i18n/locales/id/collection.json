@@ -20,7 +20,8 @@
     "renameFolder": "Ganti nama folder",
     "deleteFolder": "Hapus folder",
     "deleteRequest": "Hapus request",
-    "duplicateRequest": "Duplikat request"
+    "duplicateRequest": "Duplikat request",
+    "importOpenApi": "Impor OpenAPI ke sini"
   },
   "createDialog": {
     "title": "Buat folder",

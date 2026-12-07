@@ -11,8 +11,8 @@ export type Point = { x: number; y: number }
 
 export function contextMenuHeight(targetKind: 'folder' | 'request' | null): number {
   if (targetKind === null) return 92
-  // A folder and a request both list four items and a divider.
-  return 168
+  // A request lists four items and a divider; a folder also lists the OpenAPI import.
+  return targetKind === 'folder' ? 206 : 168
 }
 
 export function menuPositionAtPointer(pointer: Point, height: number, viewport: Viewport): Point {

@@ -12,6 +12,7 @@ export function useOpenApiDialogViewModel({
   onOpenChange,
   tree,
   workspaceName,
+  targetName,
   readOnly,
   onImport,
 }: {
@@ -19,6 +20,8 @@ export function useOpenApiDialogViewModel({
   onOpenChange: (open: boolean) => void
   tree: ApiNode[]
   workspaceName: string
+  // Where an import goes when it is not the workspace itself, such as a folder.
+  targetName?: string
   readOnly: boolean
   onImport: (tree: ApiNode[]) => void
 }) {
@@ -93,7 +96,7 @@ export function useOpenApiDialogViewModel({
       ? {
           title: preview.title,
           fileName: preview.fileName,
-          foundText: t(DOCS_TEXT.openapi.found, { count: preview.requestCount, workspace: workspaceName }),
+          foundText: t(DOCS_TEXT.openapi.found, { count: preview.requestCount, workspace: targetName || workspaceName }),
           schemasSkippedText: preview.schemasSkipped ? t(DOCS_TEXT.openapi.schemasSkipped) : null,
         }
       : null,
