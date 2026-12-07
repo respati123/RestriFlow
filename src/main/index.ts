@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
 import updaterModule from 'electron-updater'
 import { z } from 'zod'
 import type { WorkspaceVariable, WorkspaceVariables } from '../renderer/src/lib/workspace-variables'
@@ -10,6 +10,7 @@ import { bodyModeSchema } from '../renderer/src/shared/models/api-node.model'
 import { isRecord } from '../renderer/src/shared/utils/record'
 import { CHANNELS } from '../shared/ipc/channels'
 import { connectAiTool, getAiConnectStatus, installCli } from './ai-connect'
+import { appendCrashLog, clearUncleanExitMarker, errorDetail, takeUncleanExitMarker } from './crash-log'
 import { assertTrustedSender, isTrustedPage } from './ipc-guard'
 import { installNodeRuntime, type NodeRuntimePaths, readNodeRuntime } from './node-runtime'
 import { listSavedResponses, readSavedResponse, saveResponse, storeIdSchema } from './response-store'
@@ -34,6 +35,70 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
   process.exit(0)
 }
+
+// Crash and error reporting on every OS: each problem is written to crash.log and shown in a dialog.
+// Native crashes kill the process before any handler runs, so they leave a minidump (kept local,
+// never uploaded) and are reported on the next launch through the running marker.
+crashReporter.start({ uploadToServer: false })
+const crashLogPath = join(app.getPath('logs'), 'crash.log')
+const runningMarkerPath = join(app.getPath('userData'), 'running.lock')
+// Dev runs are often stopped with Ctrl+C, which skips will-quit and would look like a crash.
+const lastRunCrashed = app.isPackaged && takeUncleanExitMarker(runningMarkerPath)
+let crashDialogOpen = false
+let appQuitting = false
+
+function reportProblem(title: string, error: unknown, afterDialog?: () => void): void {
+  const detail = errorDetail(error)
+  console.error(title, detail)
+  try {
+    appendCrashLog(crashLogPath, title, detail)
+  } catch (logError) {
+    console.error('Could not write the crash log:', logError)
+  }
+  if (appQuitting) return
+  if (!app.isReady()) {
+    dialog.showErrorBox(title, detail)
+    return
+  }
+  // One dialog at a time; later problems are still in the log.
+  if (crashDialogOpen) return
+  crashDialogOpen = true
+  void dialog
+    .showMessageBox({
+      type: 'error',
+      title: 'RestriFlow',
+      message: title,
+      detail: `${detail}\n\nLog: ${crashLogPath}`,
+      buttons: ['OK', 'Open log folder'],
+      defaultId: 0,
+      noLink: true,
+    })
+    .then(({ response }) => {
+      if (response === 1) shell.showItemInFolder(crashLogPath)
+      afterDialog?.()
+    })
+    .finally(() => {
+      crashDialogOpen = false
+    })
+}
+
+process.on('uncaughtException', (error) => reportProblem('RestriFlow hit an unexpected error', error))
+process.on('unhandledRejection', (reason) => reportProblem('RestriFlow hit an unexpected error', reason))
+app.on('render-process-gone', (_event, webContents, details) => {
+  if (details.reason === 'clean-exit') return
+  // The window is blank after a renderer crash; reload it once the user has read the dialog.
+  reportProblem('The RestriFlow window crashed', `Reason: ${details.reason} (exit code ${details.exitCode})`, () => {
+    if (!webContents.isDestroyed()) webContents.reload()
+  })
+})
+app.on('child-process-gone', (_event, details) => {
+  if (details.reason === 'clean-exit') return
+  reportProblem(`A RestriFlow ${details.type} process stopped`, `Reason: ${details.reason} (exit code ${details.exitCode})`)
+})
+app.on('before-quit', () => {
+  appQuitting = true
+})
+app.on('will-quit', () => clearUncleanExitMarker(runningMarkerPath))
 
 const keyValueRowSchema = z.object({
   id: z.string(),
@@ -797,6 +862,9 @@ app.whenReady().then(() => {
   if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient('api-docs', process.execPath, [process.argv[1]])
   else app.setAsDefaultProtocolClient('api-docs')
   createWindow()
+  if (lastRunCrashed) {
+    reportProblem('RestriFlow closed unexpectedly last time', `Crash dumps, if any, are in:\n${app.getPath('crashDumps')}`)
+  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
