@@ -57,6 +57,7 @@
     "addRequests": "Tambahkan request",
     "readOnly": "Workspace ini hanya bisa dibaca. Kamu tetap bisa mengekspor request-nya.",
     "readFallback": "File OpenAPI ini tidak dapat dibaca.",
-    "exportFallback": "Workspace ini tidak dapat diekspor."
+    "exportFallback": "Workspace ini tidak dapat diekspor.",
+    "schemasSkipped": "Schema di file ini terlalu besar untuk disalin ke setiap request. Request tetap ditambahkan, dan dokumentasinya menampilkan nama schema, bukan schema lengkap."
   }
 }

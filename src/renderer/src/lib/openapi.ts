@@ -370,7 +370,27 @@ function uniqueRequestName(operation: OpenApiObject, method: string, path: strin
   return asString(operation.summary) || asString(operation.operationId) || `${method.toUpperCase()} ${path}`
 }
 
-export function importOpenApi(text: string): { tree: ApiNode[]; title: string; requestCount: number } {
+// Every request stores its own copy of the schemas it reaches, so linked schemas multiply by the request count.
+// shortcut: above this many characters the copies are dropped and the docs show $ref names; store schemas once per workspace to lift it.
+const MAX_COPIED_SCHEMA_CHARS = 16 * 1024 * 1024
+
+// The copies share objects in memory, so this sums their sizes without building the large string.
+function copiedSchemaChars(requests: RequestNode[]): number {
+  const sizes = new Map<unknown, number>()
+  let total = 0
+  for (const request of requests)
+    for (const schema of Object.values(request.openApiSchemas ?? {})) {
+      let size = sizes.get(schema)
+      if (size === undefined) {
+        size = JSON.stringify(schema)?.length ?? 0
+        sizes.set(schema, size)
+      }
+      total += size
+    }
+  return total
+}
+
+export function importOpenApi(text: string): { tree: ApiNode[]; title: string; requestCount: number; schemasSkipped: boolean } {
   let parsed: unknown
   try {
     parsed = parse(text)
@@ -430,6 +450,8 @@ export function importOpenApi(text: string): { tree: ApiNode[]; title: string; r
     }
   }
   if (!parsedRequests.length) throw new Error('No supported HTTP operations were found in the OpenAPI paths.')
+  const schemasSkipped = copiedSchemaChars(parsedRequests.map((item) => item.request)) > MAX_COPIED_SCHEMA_CHARS
+  if (schemasSkipped) for (const { request } of parsedRequests) delete request.openApiSchemas
   const tree: ApiNode[] = []
   const folders = new Map<string, Extract<ApiNode, { kind: 'folder' }>>()
   for (const { request, tags } of parsedRequests) {
@@ -445,7 +467,7 @@ export function importOpenApi(text: string): { tree: ApiNode[]; title: string; r
       folder.children.push(request)
     }
   }
-  return { tree, title: asString(info?.title, 'Imported OpenAPI'), requestCount: parsedRequests.length }
+  return { tree, title: asString(info?.title, 'Imported OpenAPI'), requestCount: parsedRequests.length, schemasSkipped }
 }
 
 function flattenRequests(tree: ApiNode[], parentFolders: string[] = []): Array<{ request: RequestNode; tags: string[] }> {

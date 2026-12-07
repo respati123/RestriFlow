@@ -4,7 +4,7 @@ import { DOCS_TEXT } from '@/features/docs/constants/docs-text.constants'
 import { importOpenApi, serializeOpenApi } from '@/lib/openapi'
 import type { ApiNode } from '@/shared/models/api-node.model'
 
-type Preview = { tree: ApiNode[]; title: string; fileName: string; requestCount: number }
+type Preview = { tree: ApiNode[]; title: string; fileName: string; requestCount: number; schemasSkipped: boolean }
 
 // Owns the OpenAPI dialog: reading a file for preview, exporting, and adding an import to the workspace.
 export function useOpenApiDialogViewModel({
@@ -94,6 +94,7 @@ export function useOpenApiDialogViewModel({
           title: preview.title,
           fileName: preview.fileName,
           foundText: t(DOCS_TEXT.openapi.found, { count: preview.requestCount, workspace: workspaceName }),
+          schemasSkippedText: preview.schemasSkipped ? t(DOCS_TEXT.openapi.schemasSkipped) : null,
         }
       : null,
     error: error || null,
