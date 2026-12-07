@@ -13,6 +13,7 @@ export function bodyModeOf(request: Pick<RequestNode, 'bodyMode' | 'body'>): Bod
 }
 
 // Replaces $ref pointers to #/components/schemas with the schema they name. A pointer that cannot be resolved is kept as is.
+// Each pointer is expanded once and later uses stay as $ref: expanding linked schemas on every path grows exponentially.
 export function schemaForDisplay(source: string, components: Record<string, unknown> | undefined): string {
   if (!source.trim()) return source
   let parsed: unknown
@@ -21,13 +22,14 @@ export function schemaForDisplay(source: string, components: Record<string, unkn
   } catch {
     return source
   }
-  const expand = (value: unknown, seen: Set<string>): unknown => {
-    if (Array.isArray(value)) return value.map((item) => expand(item, seen))
+  const seen = new Set<string>()
+  const expand = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(expand)
     if (!isRecord(value)) return value
     const object = value
     const reference = typeof object.$ref === 'string' ? object.$ref : ''
     if (!reference.startsWith('#/components/schemas/'))
-      return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, expand(item, seen)]))
+      return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, expand(item)]))
     if (seen.has(reference)) return object
     const [component = '', ...path] = reference
       .slice('#/components/schemas/'.length)
@@ -36,13 +38,14 @@ export function schemaForDisplay(source: string, components: Record<string, unkn
     let target: unknown = components?.[component]
     for (const segment of path) target = isRecord(target) ? target[segment] : undefined
     if (target === undefined) return object
-    const expanded = expand(target, new Set(seen).add(reference))
+    seen.add(reference)
+    const expanded = expand(target)
     const siblings = Object.fromEntries(
       Object.entries(object)
         .filter(([key]) => key !== '$ref')
-        .map(([key, item]) => [key, expand(item, seen)]),
+        .map(([key, item]) => [key, expand(item)]),
     )
     return expanded && typeof expanded === 'object' && !Array.isArray(expanded) ? { ...expanded, ...siblings } : expanded
   }
-  return JSON.stringify(expand(parsed, new Set()), null, 2) ?? source
+  return JSON.stringify(expand(parsed), null, 2) ?? source
 }

@@ -43,4 +43,16 @@ describe('schemaForDisplay', () => {
     const source = JSON.stringify({ $ref: '#/components/schemas/Node' })
     expect(() => schemaForDisplay(source, loop)).not.toThrow()
   })
+
+  it('expands each component once, so linked schemas stay small', () => {
+    const linked: Record<string, unknown> = {}
+    for (let index = 0; index < 40; index++)
+      linked[`E${index}`] = {
+        type: 'object',
+        properties: { a: { $ref: `#/components/schemas/E${(index + 1) % 40}` }, b: { $ref: `#/components/schemas/E${(index + 2) % 40}` } },
+      }
+    const output = schemaForDisplay(JSON.stringify({ $ref: '#/components/schemas/E0' }), linked)
+    expect(JSON.stringify(JSON.parse(output)).length).toBeLessThan(JSON.stringify(linked).length * 2)
+    expect(JSON.parse(output).properties.a.properties.a.type).toBe('object')
+  })
 })
