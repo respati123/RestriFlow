@@ -58,5 +58,6 @@ export const DOCS_TEXT = {
     readOnly: 'openapi.readOnly',
     readFallback: 'openapi.readFallback',
     exportFallback: 'openapi.exportFallback',
+    schemasSkipped: 'openapi.schemasSkipped',
   },
 } as const

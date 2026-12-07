@@ -59,6 +59,7 @@
     "addRequests": "Add requests",
     "readOnly": "This workspace is read only. You can still export its requests.",
     "readFallback": "Could not read this OpenAPI file.",
-    "exportFallback": "Could not export this workspace."
+    "exportFallback": "Could not export this workspace.",
+    "schemasSkipped": "This file's schemas are too large to copy into every request. The requests are added, and their docs show schema names instead of full schemas."
   }
 }

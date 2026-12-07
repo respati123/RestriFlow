@@ -59,6 +59,7 @@ export function OpenApiDialogView({
             <span>{preview.fileName}</span>
           </div>
           <p>{preview.foundText}</p>
+          {preview.schemasSkippedText && <p>{preview.schemasSkippedText}</p>}
           <Button data-testid="docs-openapi-import-button" type="button" disabled={readOnly} onClick={onApply}>
             {addLabel}
           </Button>
