@@ -12,6 +12,7 @@ import { CHANNELS } from '../shared/ipc/channels'
 import { connectAiTool, getAiConnectStatus, installCli } from './ai-connect'
 import { appendCrashLog, clearUncleanExitMarker, errorDetail, takeUncleanExitMarker } from './crash-log'
 import { assertTrustedSender, isTrustedPage } from './ipc-guard'
+import { migrateLegacyDatabase } from './legacy-database'
 import { installNodeRuntime, type NodeRuntimePaths, readNodeRuntime } from './node-runtime'
 import { dropCopiedSchemasFromLargeRows } from './oversized-rows'
 import { listSavedResponses, readSavedResponse, saveResponse, storeIdSchema } from './response-store'
@@ -32,6 +33,9 @@ type UpdateStatus =
 // Required for app.on('second-instance') to fire on Windows/Linux when the app
 // is already running and the OS re-invokes it through the api-docs:// protocol
 // (invite links).
+// Keep one data folder for every build. Electron otherwise names it after productName, which changed at the rename.
+app.setPath('userData', join(app.getPath('appData'), 'restriflow'))
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
   process.exit(0)
@@ -218,6 +222,7 @@ function receiveInviteLink(link: string): void {
 
 function database(): DatabaseSync {
   if (!localDatabase) {
+    migrateLegacyDatabase(app.getPath('userData'))
     localDatabase = new DatabaseSync(join(app.getPath('userData'), 'workspace.sqlite'))
     localDatabase.exec('PRAGMA busy_timeout = 5000;')
     localDatabase.exec(`
