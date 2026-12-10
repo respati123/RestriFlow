@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { normalizeSharedTree, normalizeSharedVariables } from '@/features/collection'
@@ -10,6 +11,10 @@ import { emptyWorkspaceVariables, type WorkspaceVariables } from '@/lib/workspac
 import type { ApiNode } from '@/shared/models/api-node.model'
 
 type Role = 'editor' | 'viewer'
+
+const syncTeamKeys = {
+  options: (cloudId: string | null) => ['sync-team-options', cloudId] as const,
+}
 
 export type TeamDialogsInput = {
   sessionToken: string | null
@@ -37,9 +42,18 @@ export function useTeamDialogsViewModel(input: TeamDialogsInput) {
   const [teamOpen, setTeamOpen] = useState(false)
   const [role, setRole] = useState<Role>('editor')
   const [email, setEmail] = useState('')
+  const [selectedUserId, setSelectedUserId] = useState('')
   const [inviteLink, setInviteLink] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const queryClient = useQueryClient()
+  const isOwner = input.activeWorkspace?.role === 'owner'
+  const memberOptions = useQuery({
+    queryKey: syncTeamKeys.options(input.activeWorkspace?.cloudId ?? null),
+    queryFn: () => cloudWorkspaceService.memberOptions({ token: input.sessionToken ?? '', cloudId: input.activeWorkspace?.cloudId ?? '' }),
+    enabled: teamOpen && isOwner && Boolean(input.sessionToken && input.activeWorkspace?.cloudId),
+    staleTime: 30_000,
+  })
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault()
@@ -79,10 +93,30 @@ export function useTeamDialogsViewModel(input: TeamDialogsInput) {
     }
   }
 
-  async function handleInvite() {
-    if (!input.sessionToken || !input.activeWorkspace?.cloudId) return
+  async function handleAddMember() {
+    if (!input.sessionToken || !input.activeWorkspace?.cloudId || !selectedUserId) return
     setError('')
     setNotice('')
+    try {
+      await cloudWorkspaceService.addMember({
+        token: input.sessionToken,
+        cloudId: input.activeWorkspace.cloudId,
+        userId: selectedUserId,
+        role,
+      })
+      const email = memberOptions.data?.find((member) => member.id === selectedUserId)?.email ?? ''
+      const message = t(SYNC_TEXT.team.added, { email })
+      setNotice(message)
+      setSelectedUserId('')
+      await queryClient.invalidateQueries({ queryKey: syncTeamKeys.options(input.activeWorkspace.cloudId) })
+      input.onNotify({ tone: 'success', title: message })
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t(SYNC_TEXT.team.addFailed))
+    }
+  }
+
+  async function handleInvite() {
+    if (!input.sessionToken || !input.activeWorkspace?.cloudId) return
     const address = normalizeEmail(email)
     if (!isValidEmail(address)) {
       setError(t(SYNC_TEXT.team.invalidEmail))
@@ -137,14 +171,11 @@ export function useTeamDialogsViewModel(input: TeamDialogsInput) {
       }
       await input.onAccepted(workspace, cloud, invitedVariables)
       input.onInviteTokenUsed()
-      setInviteLink('')
       setNotice(t(SYNC_TEXT.team.accepted))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t(SYNC_TEXT.team.acceptFailed))
     }
   }
-
-  const isOwner = input.activeWorkspace?.role === 'owner'
 
   return {
     openCreateWorkspace: () => setCreateOpen(true),
@@ -175,7 +206,9 @@ export function useTeamDialogsViewModel(input: TeamDialogsInput) {
         ? t(SYNC_TEXT.team.descriptionOwner, { name: input.activeWorkspace?.name ?? '' })
         : t(SYNC_TEXT.team.descriptionJoin),
       isOwner,
-      singleUseText: t(SYNC_TEXT.team.singleUse),
+      singleUseText: t(SYNC_TEXT.team.accountManagement, { name: input.activeWorkspace?.name ?? '' }),
+      email,
+      onEmailChange: setEmail,
       emailLabel: t(SYNC_TEXT.team.emailLabel),
       emailPlaceholder: t(SYNC_TEXT.team.emailPlaceholder),
       roleLabel: t(SYNC_TEXT.team.roleLabel),
@@ -185,14 +218,19 @@ export function useTeamDialogsViewModel(input: TeamDialogsInput) {
       ],
       role,
       onRoleChange: (value: string) => setRole(value === 'viewer' ? 'viewer' : 'editor'),
-      email,
-      onEmailChange: setEmail,
-      sendLabel: t(SYNC_TEXT.team.send),
-      onSend: () => void handleInvite(),
+      memberOptions: memberOptions.data ?? [],
+      membersLoading: memberOptions.isPending,
+      selectedUserId,
+      onMemberUserChange: setSelectedUserId,
+      addLabel: t(SYNC_TEXT.team.add),
+      loadingMembersText: t(SYNC_TEXT.team.loadingMembers),
+      noMembersText: t(SYNC_TEXT.team.noMembers),
+      onAdd: () => void handleAddMember(),
       inviteLink,
       linkLabel: t(SYNC_TEXT.team.linkLabel),
       copyLabel: t(SYNC_TEXT.team.copy),
       onCopy: () => void navigator.clipboard.writeText(inviteLink),
+      onSend: () => void handleInvite(),
       acceptLabel: t(SYNC_TEXT.team.acceptLabel),
       tokenPlaceholder: t(SYNC_TEXT.team.tokenPlaceholder),
       token: input.inviteToken,
