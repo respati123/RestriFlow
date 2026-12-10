@@ -59,17 +59,21 @@ export function TeamDialogView({ team }: { team: ViewModel['team'] }): ReactElem
           {team.isOwner && (
             <>
               <p className="invite-help">{team.singleUseText}</p>
-              <Label htmlFor="invite-email">{team.emailLabel}</Label>
-              <Input
-                data-testid="sync-team-invite-email-input"
-                id="invite-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={team.email}
-                onChange={(event) => team.onEmailChange(event.target.value)}
-                placeholder={team.emailPlaceholder}
-              />
+              <Label htmlFor="team-member-account">{team.emailLabel}</Label>
+              <Select value={team.selectedUserId} onValueChange={team.onMemberUserChange}>
+                <SelectTrigger data-testid="sync-team-member-account-select" id="team-member-account">
+                  <SelectValue placeholder={team.emailPlaceholder} />
+                </SelectTrigger>
+                <SelectContent>
+                  {team.memberOptions.map((member) => (
+                    <SelectItem key={member.id} value={member.id}>
+                      {member.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {team.membersLoading && <p className="invite-help">{team.loadingMembersText}</p>}
+              {!team.membersLoading && team.memberOptions.length === 0 && <p className="invite-help">{team.noMembersText}</p>}
               <Label htmlFor="invite-role">{team.roleLabel}</Label>
               <Select value={team.role} onValueChange={team.onRoleChange}>
                 <SelectTrigger data-testid="sync-team-invite-role-select" id="invite-role">
@@ -83,18 +87,15 @@ export function TeamDialogView({ team }: { team: ViewModel['team'] }): ReactElem
                   ))}
                 </SelectContent>
               </Select>
-              <Button data-testid="sync-team-send-invite-button" type="button" onClick={team.onSend}>
-                {team.sendLabel}
+              <Button
+                data-testid="sync-team-add-member-button"
+                type="button"
+                disabled={!team.selectedUserId || team.membersLoading}
+                onClick={team.onAdd}
+              >
+                {team.addLabel}
               </Button>
             </>
-          )}
-          {team.inviteLink && (
-            <div className="invite-link-row">
-              <Input data-testid="sync-team-invite-link-input" aria-label={team.linkLabel} readOnly value={team.inviteLink} />
-              <Button data-testid="sync-team-copy-link-button" type="button" variant="secondary" onClick={team.onCopy}>
-                {team.copyLabel}
-              </Button>
-            </div>
           )}
           <form className="invite-accept-form" onSubmit={(event: FormEvent) => void team.onAccept(event)}>
             <Label htmlFor="invite-token">{team.acceptLabel}</Label>

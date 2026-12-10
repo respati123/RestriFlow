@@ -4,6 +4,7 @@ import {
   cloudWorkspaceSummarySchema,
   type InviteResponse,
   inviteResponseSchema,
+  memberOptionsResponseSchema,
   workspaceResponseSchema,
 } from '@/features/sync/models/cloud-workspace.model'
 import { apiCall, apiListAll } from '@/lib/api'
@@ -30,6 +31,19 @@ export const cloudWorkspaceService = {
       body: { email: input.email, role: input.role },
     })
     return inviteResponseSchema.parse(data)
+  },
+
+  memberOptions: async (input: { token: string; cloudId: string }): Promise<Array<{ id: string; email: string }>> => {
+    const data = await apiCall(`/api/workspaces/${input.cloudId}/member-options?limit=100`, { token: input.token })
+    return memberOptionsResponseSchema.parse(data).users
+  },
+
+  addMember: async (input: { token: string; cloudId: string; userId: string; role: 'editor' | 'viewer' }): Promise<void> => {
+    await apiCall(`/api/workspaces/${input.cloudId}/members`, {
+      token: input.token,
+      method: 'POST',
+      body: { userId: input.userId, role: input.role },
+    })
   },
 
   accept: async (input: { token: string; inviteToken: string }): Promise<CloudWorkspaceRecord> => {

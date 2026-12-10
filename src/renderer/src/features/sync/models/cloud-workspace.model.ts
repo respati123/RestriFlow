@@ -16,6 +16,8 @@ export const workspaceResponseSchema = z.object({ workspace: cloudWorkspaceSchem
 export const inviteResponseSchema = z.object({ token: z.string(), emailSent: z.boolean() })
 export type InviteResponse = z.infer<typeof inviteResponseSchema>
 
+export const memberOptionsResponseSchema = z.object({ users: z.array(z.object({ id: z.string(), email: z.string() })) })
+
 // One entry of the cloud workspace list. The list shows only these fields.
 export const cloudWorkspaceSummarySchema = z.object({
   id: z.string(),

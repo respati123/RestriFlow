@@ -23,7 +23,6 @@ export function useWorkspaceSessionViewModel(input: SessionInput) {
   const [authError, setAuthError] = useState('')
   const [inviteTokenDraft, setInviteTokenDraft] = useState('')
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
-  const accountMenuRef = useRef<HTMLDivElement>(null)
 
   // Effects read the latest callbacks through these, so they do not need to re-subscribe when the callers change.
   const reportStatus = useEffectEvent((message: string) => input.onStatus(message))
@@ -103,23 +102,6 @@ export function useWorkspaceSessionViewModel(input: SessionInput) {
     }
   }, [])
 
-  useEffect(() => {
-    if (!accountMenuOpen) return
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target
-      if (!(target instanceof Node) || !accountMenuRef.current?.contains(target)) setAccountMenuOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAccountMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [accountMenuOpen])
-
   const beginBrowserSignIn = async () => {
     setAuthError('')
     const cloudUrl = (import.meta.env.VITE_CLOUD_URL || 'http://localhost:5174').replace(/\/+$/, '')
@@ -147,7 +129,6 @@ export function useWorkspaceSessionViewModel(input: SessionInput) {
     setInviteTokenDraft,
     accountMenuOpen,
     setAccountMenuOpen,
-    accountMenuRef,
     beginBrowserSignIn,
     clearAuthError,
     signOut,
