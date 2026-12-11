@@ -9,12 +9,11 @@ import { scriptRunInputSchema } from '../renderer/src/shared/ipc/script-contract
 import { bodyModeSchema } from '../renderer/src/shared/models/api-node.model'
 import { isRecord } from '../renderer/src/shared/utils/record'
 import { CHANNELS } from '../shared/ipc/channels'
-import { connectAiTool, getAiConnectStatus, installCli } from './ai-connect'
+import { getCliStatus, installRestriflowCli } from './cli-install'
 import { clearSession, type LocalSession, loadSession, openKeychain, saveSession } from './cloud-session'
 import { appendCrashLog, clearUncleanExitMarker, errorDetail, takeUncleanExitMarker } from './crash-log'
 import { assertTrustedSender, isTrustedPage } from './ipc-guard'
 import { migrateLegacyDatabase } from './legacy-database'
-import { installNodeRuntime, type NodeRuntimePaths, readNodeRuntime } from './node-runtime'
 import { dropCopiedSchemasFromLargeRows } from './oversized-rows'
 import { listSavedResponses, readSavedResponse, saveResponse, storeIdSchema } from './response-store'
 import { runScript } from './scripts/script-engine'
@@ -324,9 +323,6 @@ function persistWorkspace(workspace: LocalWorkspace, overwrite = false): boolean
   }
   return canEncrypt || secretRows.every((item) => !item.value)
 }
-
-const aiToolSchema = z.enum(['codex', 'claude-cli', 'claude-desktop', 'antigravity', 'gemini'])
-const installableToolSchema = z.enum(['codex', 'claude-cli', 'gemini'])
 
 function cookieList(value: string | null): string[] {
   return value ? [value] : []
@@ -816,36 +812,19 @@ function sendToWindow(channel: string, payload?: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload)
 }
 
-async function requireNodeRuntime(): Promise<NodeRuntimePaths> {
-  const status = await readNodeRuntime(join(app.getPath('userData'), 'runtime'))
-  if (!status.installed) throw new Error('Node.js is not installed yet. Install it first from Connect MCP.')
-  return status
-}
-
 ipcMain.handle(CHANNELS.ai.status, (event, ...args: unknown[]) => {
   assertTrustedSender(event)
   z.tuple([]).parse(args)
-  return getAiConnectStatus(app.getPath('userData'))
+  return getCliStatus(app.getPath('userData'))
 })
-ipcMain.handle(CHANNELS.ai.installNode, async (event, ...args: unknown[]) => {
+ipcMain.handle(CHANNELS.ai.install, async (event, ...args: unknown[]) => {
   assertTrustedSender(event)
   z.tuple([]).parse(args)
-  const status = await installNodeRuntime(join(app.getPath('userData'), 'runtime'), (progress) =>
-    sendToWindow(CHANNELS.ai.nodeProgress, progress),
+  await installRestriflowCli(
+    app.getPath('userData'),
+    (line) => sendToWindow(CHANNELS.ai.log, line),
+    (progress) => sendToWindow(CHANNELS.ai.nodeProgress, progress),
   )
-  return status.installed ? status.version : null
-})
-ipcMain.handle(CHANNELS.ai.installTool, async (event, ...args: unknown[]) => {
-  assertTrustedSender(event)
-  const [id] = z.tuple([installableToolSchema]).parse(args)
-  const runtime = await requireNodeRuntime()
-  await installCli(app.getPath('userData'), runtime, id, (line) => sendToWindow(CHANNELS.ai.log, line))
-})
-ipcMain.handle(CHANNELS.ai.connect, async (event, ...args: unknown[]) => {
-  assertTrustedSender(event)
-  const [id] = z.tuple([aiToolSchema]).parse(args)
-  const runtime = await requireNodeRuntime()
-  await connectAiTool(app.getPath('userData'), runtime, id, (line) => sendToWindow(CHANNELS.ai.log, line))
 })
 
 function showAbout(): void {
@@ -869,7 +848,7 @@ function buildApplicationMenu(): Menu {
     {
       role: 'help',
       submenu: [
-        { label: 'Connect MCP…', click: () => sendToWindow(CHANNELS.menu.connectAi) },
+        { label: 'Install RestriFlow CLI…', click: () => sendToWindow(CHANNELS.menu.connectAi) },
         { type: 'separator' },
         { label: 'About RestriFlow', click: showAbout },
       ],

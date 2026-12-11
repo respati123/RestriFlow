@@ -62,7 +62,7 @@
     "historyTab": "Riwayat",
     "referenceTab": "Referensi API",
     "syncTab": "Sinkronisasi",
-    "aiConnectTab": "AI Connect",
+    "aiConnectTab": "RestriFlow CLI",
     "historyEmpty": "Request yang kamu kirim muncul di sini.",
     "referenceEmpty": "Request muncul di sini setelah kamu menambahkannya.",
     "historyDetail": "{{status}} {{reason}}, {{ms}} ms, {{at}}",

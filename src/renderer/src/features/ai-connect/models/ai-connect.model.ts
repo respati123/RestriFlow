@@ -1,26 +1,14 @@
 import { z } from 'zod'
 
-export const aiToolIdSchema = z.enum(['codex', 'claude-cli', 'claude-desktop', 'antigravity', 'gemini'])
-export type AiToolId = z.infer<typeof aiToolIdSchema>
-
-export const installableToolSchema = z.enum(['codex', 'claude-cli', 'gemini'])
-
-export const aiToolStatusSchema = z.object({
-  id: aiToolIdSchema,
-  supported: z.boolean(),
-  installed: z.boolean(),
-  connected: z.boolean(),
-})
-
-export const aiConnectStatusSchema = z.object({
+export const cliStatusSchema = z.object({
   node: z.object({
     installed: z.boolean(),
     version: z.string().optional(),
     source: z.enum(['app', 'system']).optional(),
   }),
-  tools: z.array(aiToolStatusSchema),
+  cli: z.object({ installed: z.boolean(), version: z.string().optional() }),
 })
-export type AiConnectStatus = z.infer<typeof aiConnectStatusSchema>
+export type CliStatus = z.infer<typeof cliStatusSchema>
 
 export const nodeInstallProgressSchema = z.object({
   stage: z.enum(['checking', 'downloading', 'verifying', 'extracting', 'done']),

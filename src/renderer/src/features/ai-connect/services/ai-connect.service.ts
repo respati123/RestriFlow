@@ -1,24 +1,15 @@
 import {
-  type AiConnectStatus,
-  type AiToolId,
-  aiConnectStatusSchema,
+  type CliStatus,
+  cliStatusSchema,
   type NodeInstallProgress,
   nodeInstallProgressSchema,
 } from '@/features/ai-connect/models/ai-connect.model'
 
-type InstallableTool = 'codex' | 'claude-cli' | 'gemini'
-
-// The only place the renderer talks to the main process about AI tools.
+// The only place the renderer talks to the main process about the RestriFlow CLI.
 export const aiConnectService = {
-  getStatus: async (): Promise<AiConnectStatus> => aiConnectStatusSchema.parse(await window.apiDesktop.aiStatus()),
+  getStatus: async (): Promise<CliStatus> => cliStatusSchema.parse(await window.apiDesktop.aiStatus()),
 
-  installNodeRuntime: async (): Promise<void> => {
-    await window.apiDesktop.installNodeRuntime()
-  },
-
-  installTool: (id: InstallableTool): Promise<void> => window.apiDesktop.installAiTool(id),
-
-  connectTool: (id: AiToolId): Promise<void> => window.apiDesktop.connectAiTool(id),
+  install: (): Promise<void> => window.apiDesktop.installCli(),
 
   onLog: (handler: (line: string) => void): (() => void) => window.apiDesktop.onAiLog(handler),
 

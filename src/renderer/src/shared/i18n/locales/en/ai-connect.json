@@ -1,36 +1,25 @@
 {
   "dialog": {
-    "title": "Connect MCP",
-    "description": "Let Codex, Antigravity, Claude Desktop, Claude CLI, or Gemini CLI read and edit your local API collections through the RestriFlow MCP server.",
-    "note": "Connecting replaces any existing \"api-documentation\" entry in that tool's settings. Restart Claude Desktop after connecting.",
+    "title": "RestriFlow CLI",
+    "description": "Install the restriflow command. You and your AI tools can then work with your API collections from the terminal or over MCP.",
+    "nextSteps": "In a new terminal:\nrestriflow skill install — add the skills to your AI tools\nrestriflow update — get the latest version",
     "logLabel": "Setup log",
     "errorFallback": "Something went wrong."
   },
   "node": {
     "title": "Node.js",
+    "checking": "Checking…",
     "installed": "Already installed: {{version}} ({{source}})",
     "sourceSystem": "this computer",
     "sourceApp": "app folder",
-    "needed": "Needed to run the MCP server. Installed into the app folder, no admin rights needed.",
-    "install": "Install Node.js",
-    "installing": "Installing…",
-    "downloading": "Downloading {{percent}}%"
+    "needed": "Not found. Install downloads it into the app folder first, without admin rights.",
+    "downloading": "Downloading Node.js {{percent}}%"
   },
-  "tools": {
-    "codex": "Codex",
-    "claudeCli": "Claude CLI",
-    "claudeDesktop": "Claude Desktop",
-    "unsupported": "Not available on this operating system.",
-    "connected": "Connected",
-    "notConnected": "Not connected yet",
+  "cli": {
+    "title": "RestriFlow CLI",
+    "installed": "Installed {{version}}",
     "notInstalled": "Not installed",
     "install": "Install",
-    "installing": "Installing…",
-    "connect": "Connect",
-    "connecting": "Connecting…",
-    "reconnect": "Reconnect",
-    "antigravity": "Antigravity (agy)",
-    "antigravityNotInstalled": "Not installed. Install Antigravity first, then open this dialog again.",
-    "gemini": "Gemini CLI"
+    "installing": "Installing…"
   }
 }

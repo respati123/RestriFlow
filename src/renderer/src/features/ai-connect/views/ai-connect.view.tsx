@@ -11,8 +11,9 @@ export type AiConnectViewProps = ReturnType<typeof useAiConnectViewModel>
 export function AiConnectView({
   open,
   onOpenChange,
-  node,
-  tools,
+  nodeDescription,
+  cli,
+  showNextSteps,
   errorMessage,
   hasLog,
   logText,
@@ -29,60 +30,33 @@ export function AiConnectView({
       title={t(AI_CONNECT_TEXT.dialog.title)}
       description={t(AI_CONNECT_TEXT.dialog.description)}
     >
-      <div className="mt-1 grid gap-3">
-        <div className="flex min-w-0 items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3">
-          <div className="min-w-0">
-            <strong className="block text-sm font-semibold leading-5 text-foreground">{t(AI_CONNECT_TEXT.node.title)}</strong>
-            <span className="mt-1 block text-xs leading-5 text-muted-foreground">{node.description}</span>
+      <div className="mt-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+        <div className="min-w-0 px-4 py-3">
+          <strong className="block text-sm font-semibold leading-5 text-foreground">{t(AI_CONNECT_TEXT.node.title)}</strong>
+          <span className="mt-1 block text-xs leading-5 text-muted-foreground">{nodeDescription}</span>
+        </div>
+        <div className="flex min-w-0 items-center justify-between gap-4 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <strong className="block text-sm font-semibold leading-5 text-foreground">{t(AI_CONNECT_TEXT.cli.title)}</strong>
+            <Badge variant={cli.statusVariant} shape="chip" className="mt-1 max-w-full whitespace-normal break-words">
+              {cli.statusText}
+            </Badge>
           </div>
-          {node.showInstall && (
-            <Button size="sm" data-testid={AI_CONNECT_TEST_IDS.nodeInstall} disabled={node.installDisabled} onClick={node.onInstall}>
-              {node.installLabel}
+          {cli.showInstall && (
+            <Button size="sm" data-testid={AI_CONNECT_TEST_IDS.install} disabled={cli.installDisabled} onClick={cli.onInstall}>
+              {cli.installLabel}
             </Button>
           )}
         </div>
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          {tools.map((tool) => (
-            <div className="flex min-w-0 items-center justify-between gap-4 px-4 py-3" key={tool.id}>
-              <div className="min-w-0 flex-1">
-                <strong className="block text-sm font-semibold leading-5 text-foreground">{tool.name}</strong>
-                <Badge variant={tool.statusVariant} shape="chip" className="mt-1 max-w-full whitespace-normal break-words">
-                  {tool.statusText}
-                </Badge>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {tool.showInstall && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    data-testid={AI_CONNECT_TEST_IDS.toolInstall(tool.id)}
-                    disabled={tool.disabled}
-                    onClick={tool.onInstall}
-                  >
-                    {tool.installLabel}
-                  </Button>
-                )}
-                {tool.showConnect && (
-                  <Button
-                    size="sm"
-                    data-testid={AI_CONNECT_TEST_IDS.toolConnect(tool.id)}
-                    disabled={tool.disabled}
-                    onClick={tool.onConnect}
-                  >
-                    {tool.connectLabel}
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
       </div>
-      <Alert variant="warning" className="mt-3">
-        {t(AI_CONNECT_TEXT.dialog.note)}
-      </Alert>
+      {showNextSteps && (
+        <Alert className="mt-3" data-testid={AI_CONNECT_TEST_IDS.nextSteps}>
+          <span className="block whitespace-pre-line">{t(AI_CONNECT_TEXT.dialog.nextSteps)}</span>
+        </Alert>
+      )}
       {errorMessage && (
         <Alert variant="destructive" className="mt-2" data-testid={AI_CONNECT_TEST_IDS.error}>
-          <AlertTitle>{errorMessage}</AlertTitle>
+          <AlertTitle className="whitespace-pre-wrap break-words">{errorMessage}</AlertTitle>
         </Alert>
       )}
       {hasLog && (

@@ -25,12 +25,8 @@
       body: '{"users":[{"id":1,"name":"Ada"},{"id":2,"name":"Lin"}]}'
     }),
     aiStatus: async () => ({
-      node: { installed: true, version: 'v22.1.0', source: 'app' },
-      tools: [
-        { id: 'codex', supported: true, installed: false, connected: false },
-        { id: 'claude-cli', supported: true, installed: true, connected: true },
-        { id: 'claude-desktop', supported: true, installed: true, connected: false }
-      ]
+      node: { installed: true, version: 'v22.1.0', source: 'system' },
+      cli: { installed: false }
     }),
     onConnectAiMenu: (handler) => { window.__openConnectAi = handler; return () => undefined }
   }
