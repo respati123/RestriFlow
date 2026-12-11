@@ -225,7 +225,7 @@ export function RequestWorkbenchView({
                     ) : docs.value.trim() === '' ? (
                       <p className="text-[12px] text-muted-foreground">{t(REQUEST_TEXT.workbench.previewEmpty)}</p>
                     ) : (
-                      <section aria-label={t(REQUEST_TEXT.workbench.previewLabel)} className="max-w-[68ch]">
+                      <section aria-label={t(REQUEST_TEXT.workbench.previewLabel)} className="min-w-0">
                         <MarkdownView source={docs.value} testId={REQUEST_TEST_IDS.docsPreview} />
                       </section>
                     )}

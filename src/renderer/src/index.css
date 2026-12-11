@@ -111,7 +111,7 @@ body.is-resizing-collection { cursor: col-resize; user-select: none; }
 .docs-deprecated { flex: 0 0 auto; border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); border-radius: 4px; padding: 0 8px; color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); font-size: 10px; font-weight: 700; }
 .docs-deprecation-reason { margin: -16px 0 0; color: var(--warning); font-size: 12px; }
 .docs-section { min-width: 0; display: grid; align-content: start; gap: 16px; }
-.docs-section h2 { margin: 0; color: var(--foreground); font-size: 16px; font-weight: 700; }
+.docs-section > h2, .docs-section-heading > h2 { margin: 0; color: var(--foreground); font-size: 16px; font-weight: 700; }
 .docs-section-heading { display: flex; align-items: center; gap: 8px; }
 .docs-section-heading span { color: var(--muted-foreground); font-size: 11px; }
 .docs-request-facts { display: flex; flex-wrap: wrap; gap: 8px; }
