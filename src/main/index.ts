@@ -745,9 +745,9 @@ ipcMain.handle(CHANNELS.account.setActive, (event, ...args: unknown[]) => {
 })
 
 let latestUpdateStatus: UpdateStatus | undefined
-const updateCheckIntervalMs = 10 * 60 * 1000
+const updateCheckIntervalMs = 60 * 1000
 let checkForUpdatesNow: (() => void) | undefined
-const minUpdateCheckGapMs = 60 * 1000
+const minUpdateCheckGapMs = 15 * 1000
 
 // Auto-update runs only in packaged builds. The feed comes from the publish
 // config in package.json; API_DOCS_UPDATE_URL overrides it for local testing.
@@ -777,7 +777,7 @@ function setupAutoUpdate(): void {
       sendUpdateStatus({ state: 'error', version: latestUpdateStatus.version, message: error.message })
     }
   })
-  // Skip while an update is already downloading or downloaded, and never check twice within a minute
+  // Skip while an update is already downloading or downloaded, and never check twice within 15 seconds
   // (window focus and the timer can fire close together). Keep checking when 'available' so a newer release replaces it.
   let lastCheckAt = 0
   checkForUpdatesNow = () => {
