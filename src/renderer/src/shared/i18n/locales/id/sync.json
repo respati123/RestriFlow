@@ -64,6 +64,7 @@
     "stageFirst": "Stage minimal satu perubahan sebelum commit.",
     "nothingStaged": "Tidak ada perubahan yang di-stage untuk di-commit.",
     "saved": "Commit disimpan di perangkat.",
+    "failed": "Commit tidak dapat disimpan.",
     "discarded": "Perubahan yang belum di-commit sudah dibuang.",
     "title": "Commit perubahan",
     "historyTitle": "Riwayat commit",

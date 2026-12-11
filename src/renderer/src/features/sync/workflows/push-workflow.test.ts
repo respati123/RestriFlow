@@ -85,6 +85,28 @@ describe('pushWorkspaceCommits', () => {
     expect(outcome.published).toBeNull()
   })
 
+  it('skips commits already folded into a merge, and still marks them pushed', async () => {
+    const d = deps({
+      listCommits: vi.fn(async () => [
+        { ...commit('old'), parentIds: ['stale-head'] },
+        { ...commit('merge'), parentIds: ['old', 'head-0'] },
+        { ...commit('next'), parentIds: ['merge'] },
+      ]),
+    })
+    const outcome = await pushWorkspaceCommits(d)
+    expect(vi.mocked(d.push).mock.calls[0][0].commits.map((item) => item.id)).toEqual(['merge', 'next'])
+    expect(outcome.kind === 'pushed' && outcome.pushed.map((item) => item.id)).toEqual(['old', 'merge', 'next'])
+  })
+
+  it('reports a failure to read the local commits', async () => {
+    const d = deps({
+      listCommits: vi.fn(async () => {
+        throw new Error('Database locked')
+      }),
+    })
+    expect(await pushWorkspaceCommits(d)).toEqual({ kind: 'error', message: 'Database locked', published: null })
+  })
+
   it('publishes a local workspace first and rebases its pending commits onto the new cloud head', async () => {
     const d = deps({ workspace: { ...workspace, cloudId: null } })
     const outcome = await pushWorkspaceCommits(d)
@@ -104,7 +126,13 @@ describe('pushWorkspaceCommits', () => {
       }),
     })
     const outcome = await pushWorkspaceCommits(d)
-    expect(outcome).toEqual({ kind: 'conflict', message: 'conflictOnCloud', workspaceAlreadyOnCloud: true, published: null })
+    expect(outcome).toEqual({
+      kind: 'conflict',
+      message: 'conflictOnCloud',
+      reason: 'conflict',
+      workspaceAlreadyOnCloud: true,
+      published: null,
+    })
   })
 
   it('reports a conflict after publishing, and keeps the published workspace for the caller', async () => {

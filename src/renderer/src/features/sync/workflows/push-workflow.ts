@@ -28,19 +28,19 @@ export type PushOutcome =
   | { kind: 'refused'; message: string }
   | { kind: 'nothing'; message: string }
   | { kind: 'pushed'; message: string; workspace: LocalWorkspace; pushed: LocalCommit[]; published: PublishedInfo | null }
-  | { kind: 'conflict'; message: string; workspaceAlreadyOnCloud: boolean; published: PublishedInfo | null }
+  | { kind: 'conflict'; message: string; reason: string; workspaceAlreadyOnCloud: boolean; published: PublishedInfo | null }
   | { kind: 'error'; message: string; published: PublishedInfo | null }
 
 // Sends the workspace's unpushed commits. A workspace that is not on the cloud yet is published first.
 export async function pushWorkspaceCommits(deps: PushDeps): Promise<PushOutcome> {
   if (deps.role === 'viewer') return { kind: 'refused', message: deps.translate('viewer') }
-  const commits = await deps.listCommits(deps.workspace.id)
-  let pending = commits.filter((commit) => !commit.pushed)
-  if (!pending.length) return { kind: 'nothing', message: deps.translate('nothing') }
-
   const onCloud = Boolean(deps.workspace.cloudId)
   let published: PublishedInfo | null = null
   try {
+    const commits = await deps.listCommits(deps.workspace.id)
+    let pending = commits.filter((commit) => !commit.pushed)
+    if (!pending.length) return { kind: 'nothing', message: deps.translate('nothing') }
+
     let cloudId = deps.workspace.cloudId
     let target = deps.workspace
     if (!cloudId) {
@@ -75,12 +75,16 @@ export async function pushWorkspaceCommits(deps: PushDeps): Promise<PushOutcome>
       published = { workspace: target, cloud, rebased: pending }
     }
 
+    // The server accepts only a chain that starts at its head. Commits already folded into a later merge are not sent.
+    const start = pending.reduce((found, commit, index) => (commit.parentIds.includes(target.baseCommitId ?? '') ? index : found), 0)
     const headCommitId = await deps.push({
       token: deps.token,
       cloudId,
-      commits: pending.map((commit) =>
-        sharedCommitOf(commit, (value) => shareableWorkspaceVariables(normalizeWorkspaceVariables(value)), stripLocalFilePaths),
-      ),
+      commits: pending
+        .slice(start)
+        .map((commit) =>
+          sharedCommitOf(commit, (value) => shareableWorkspaceVariables(normalizeWorkspaceVariables(value)), stripLocalFilePaths),
+        ),
     })
     const pushed = pending.map((commit) => ({ ...commit, pushed: true }))
     await Promise.all(pushed.map((commit) => deps.saveCommit(deps.workspace.id, commit)))
@@ -104,6 +108,7 @@ export async function pushWorkspaceCommits(deps: PushDeps): Promise<PushOutcome>
       return {
         kind: 'conflict',
         message: deps.translate(onCloud ? 'conflictOnCloud' : 'conflictPublished'),
+        reason: error.message,
         workspaceAlreadyOnCloud: onCloud,
         published,
       }

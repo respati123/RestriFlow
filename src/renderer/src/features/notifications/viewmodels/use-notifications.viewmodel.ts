@@ -6,8 +6,8 @@ import type { AppNotification, NotificationTone } from '@/features/notifications
 
 export type NotifyInput = Omit<AppNotification, 'id'> & { id?: string }
 
-// Action notifications wait for the user. The rest leave on their own.
-const autoDismissMs: Record<NotificationTone, number | null> = { info: 6000, success: 5000, action: null }
+// Action and error notifications wait for the user. The rest leave on their own.
+const autoDismissMs: Record<NotificationTone, number | null> = { info: 6000, success: 5000, action: null, error: null }
 
 // The stack shows the newest notifications at the top of the window. Callers pass an id when the same event can arrive twice.
 export function useNotificationsViewModel() {

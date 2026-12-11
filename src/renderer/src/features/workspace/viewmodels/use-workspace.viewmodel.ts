@@ -429,8 +429,17 @@ export function useWorkspaceViewModel() {
     scriptContext,
   })
 
+  // A message shown as an alert is left out of the small status toast, so it does not appear twice.
+  const [alertedStatus, setAlertedStatus] = useState('')
+  function reportSync(tone: 'success' | 'info' | 'error', message: string) {
+    setSyncStatus(message)
+    setAlertedStatus(message)
+    // One id, so a newer result replaces the previous one.
+    notifications.notify({ id: 'sync-result', tone, title: tNotice(NOTIFICATION_TEXT.syncTitle[tone]), body: message })
+  }
   const syncActions = useWorkspaceSyncActionsViewModel({
     setSyncStatus,
+    report: reportSync,
     activeWorkspace,
     committedTree,
     committedVariables,
@@ -546,7 +555,7 @@ export function useWorkspaceViewModel() {
     if (!sessionToken || !user) return 'skipped'
     if (activeWorkspace?.cloudId === cloudId) {
       if (hasUnpushedChanges({ ...activeWorkspace, tree, variables: workspaceVariables })) return 'skipped'
-      await pullWorkspace()
+      await pullWorkspace({ quiet: true })
       return 'active'
     }
     const stored = await workspaceStorageService.listWorkspaces()
@@ -866,7 +875,7 @@ export function useWorkspaceViewModel() {
     historyDetailError,
     setStagedSnapshot,
     setStagedVariables,
-    syncStatus,
+    syncStatus: syncStatus === alertedStatus ? '' : syncStatus,
     pendingMerge,
     setPendingMerge,
     mergeChoices,
