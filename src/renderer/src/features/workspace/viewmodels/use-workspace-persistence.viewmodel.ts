@@ -86,16 +86,21 @@ export function useWorkspacePersistenceViewModel(input: PersistenceInput) {
       return
     }
     let active = true
-    void workspaceStorageService
-      .listCommits(currentWorkspaceId)
-      .then((commits) => {
-        if (active) setLocalCommits(commits)
-      })
-      .catch(() => {
-        if (active) setLocalCommits([])
-      })
+    const load = () =>
+      void workspaceStorageService
+        .listCommits(currentWorkspaceId)
+        .then((commits) => {
+          if (active) setLocalCommits(commits)
+        })
+        .catch(() => {
+          if (active) setLocalCommits([])
+        })
+    load()
+    // The command line writes commits too. Without them the app would show committed work as uncommitted.
+    const stopListening = workspaceStorageService.onExternalChange(load)
     return () => {
       active = false
+      stopListening()
     }
   }, [currentWorkspaceId, setLocalCommits])
 

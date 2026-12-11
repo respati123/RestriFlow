@@ -15,12 +15,28 @@ export type MarkdownBlock =
   | { kind: 'code'; language: string; text: string }
   | { kind: 'quote'; children: InlineNode[] }
   | { kind: 'rule' }
+  | { kind: 'table'; header: InlineNode[][]; rows: InlineNode[][][] }
 
 const headingLine = /^(#{1,6})\s+(.*)$/
 const ruleLine = /^\s{0,3}(?:-\s*){3,}$|^\s{0,3}(?:\*\s*){3,}$|^\s{0,3}(?:_\s*){3,}$/
 const listLine = /^(\s*)([-*+]|\d+\.)\s+(.*)$/
 const fenceLine = /^\s*(```+|~~~+)\s*([\w-]*)\s*$/
 const quoteLine = /^>\s?(.*)$/
+const delimiterLine = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+
+// A table is a line with a pipe, followed by a delimiter line such as |---|---|.
+function startsTable(line: string, next: string | undefined): boolean {
+  return line.includes('|') && next !== undefined && delimiterLine.test(next) && next.includes('|')
+}
+
+// A pipe written as \| is text, not a cell border.
+function splitCells(line: string): string[] {
+  const inner = line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/(?<!\\)\|$/, '')
+  return inner.split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll('\\|', '|'))
+}
 
 function isSafeHref(href: string): boolean {
   return /^(https?:\/\/|mailto:)/i.test(href)
@@ -75,6 +91,19 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 
     if (line.trim() === '') {
       index += 1
+      continue
+    }
+
+    if (startsTable(line, lines[index + 1])) {
+      const header = splitCells(line).map(parseInline)
+      const rows: InlineNode[][][] = []
+      index += 2
+      while (index < lines.length && lines[index].includes('|')) {
+        const cells = splitCells(lines[index])
+        rows.push(header.map((_, column) => parseInline(cells[column] ?? '')))
+        index += 1
+      }
+      blocks.push({ kind: 'table', header, rows })
       continue
     }
 
@@ -141,7 +170,8 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
         headingLine.test(current) ||
         listLine.test(current) ||
         quoteLine.test(current) ||
-        ruleLine.test(current)
+        ruleLine.test(current) ||
+        startsTable(current, lines[index + 1])
       ) {
         break
       }

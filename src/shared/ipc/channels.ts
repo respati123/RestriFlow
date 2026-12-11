@@ -21,10 +21,8 @@ export const CHANNELS = {
   update: { status: 'update:status', download: 'update:download', latest: 'update:latest' },
   ai: {
     status: 'ai:status',
-    installNode: 'ai:install-node',
+    install: 'ai:install',
     nodeProgress: 'ai:node-progress',
-    installTool: 'ai:install-tool',
-    connect: 'ai:connect',
     log: 'ai:log',
   },
   menu: { connectAi: 'menu:connect-ai' },

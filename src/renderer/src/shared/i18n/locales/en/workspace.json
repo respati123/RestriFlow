@@ -62,7 +62,7 @@
     "historyTab": "History",
     "referenceTab": "API Reference",
     "syncTab": "Sync",
-    "aiConnectTab": "AI Connect",
+    "aiConnectTab": "RestriFlow CLI",
     "historyEmpty": "Requests you send appear here.",
     "referenceEmpty": "Requests appear here once you add one.",
     "historyDetail": "{{status}} {{reason}}, {{ms}} ms, {{at}}",

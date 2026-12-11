@@ -104,6 +104,23 @@ export function findOnPath(bin: string): Promise<string | null> {
   })
 }
 
+// An app opened from the desktop does not get the PATH that nvm, mise, or Homebrew set in the shell files, so ask the user's shell.
+async function askShell(command: string): Promise<string> {
+  if (process.platform === 'win32') return ''
+  const output = await run(process.env.SHELL || '/bin/sh', ['-ilc', command]).catch(() => '')
+  // Shell files can print their own text first.
+  return output.split('\n').at(-1) ?? ''
+}
+
+async function findInShell(bin: string): Promise<string | null> {
+  const found = await askShell(`command -v ${bin}`)
+  return found.startsWith('/') ? found : null
+}
+
+export async function readShellPath(): Promise<string> {
+  return (await askShell('printenv PATH')) || (process.env.PATH ?? '')
+}
+
 function majorOf(version: string): number {
   return Number(version.replace(/^v/, '').split('.')[0])
 }
@@ -111,7 +128,7 @@ function majorOf(version: string): number {
 // A Node.js that is already on this computer and new enough. Its npx-cli.js is
 // located next to it, in the standard layout of the official installers.
 async function readSystemNode(): Promise<NodeRuntimeStatus> {
-  const found = await findOnPath(process.platform === 'win32' ? 'node.exe' : 'node')
+  const found = (await findOnPath(process.platform === 'win32' ? 'node.exe' : 'node')) ?? (await findInShell('node'))
   if (!found) return { installed: false }
   const version = await run(found, ['--version']).catch(() => '')
   if (!version || majorOf(version) < minimumNodeMajor) return { installed: false }
@@ -138,12 +155,12 @@ async function readSystemNode(): Promise<NodeRuntimeStatus> {
   }
 }
 
-// Prefers the Node.js downloaded into the app folder, then a Node.js already on this
-// computer that meets the minimum version. Downloading is only needed when neither exists.
+// Prefers a Node.js already on this computer, because commands installed with it work in the terminal.
+// Downloading one into the app folder is only needed when there is none.
 export async function readNodeRuntime(baseDir: string): Promise<NodeRuntimeStatus> {
-  const appRuntime = await readAppNodeRuntime(baseDir)
-  if (appRuntime.installed) return appRuntime
-  return readSystemNode()
+  const systemRuntime = await readSystemNode()
+  if (systemRuntime.installed) return systemRuntime
+  return readAppNodeRuntime(baseDir)
 }
 
 async function readAppNodeRuntime(baseDir: string): Promise<NodeRuntimeStatus> {

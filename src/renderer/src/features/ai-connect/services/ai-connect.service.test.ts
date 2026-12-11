@@ -3,9 +3,7 @@ import { aiConnectService } from '@/features/ai-connect/services/ai-connect.serv
 
 const apiDesktop = {
   aiStatus: vi.fn(),
-  installNodeRuntime: vi.fn(),
-  installAiTool: vi.fn(),
-  connectAiTool: vi.fn(),
+  installCli: vi.fn(),
   onAiLog: vi.fn(),
   onNodeProgress: vi.fn(),
   onConnectAiMenu: vi.fn(),
@@ -18,29 +16,14 @@ describe('aiConnectService', () => {
   })
 
   it('returns the status when the main process answers with the expected shape', async () => {
-    const status = {
-      node: { installed: true, version: 'v22', source: 'app' },
-      tools: [{ id: 'codex', supported: true, installed: false, connected: false }],
-    }
+    const status = { node: { installed: true, version: 'v22', source: 'app' }, cli: { installed: true, version: '0.12.0' } }
     apiDesktop.aiStatus.mockResolvedValue(status)
     await expect(aiConnectService.getStatus()).resolves.toEqual(status)
   })
 
-  it('throws when the status has an unknown tool id', async () => {
-    apiDesktop.aiStatus.mockResolvedValue({
-      node: { installed: true },
-      tools: [{ id: 'other', supported: true, installed: true, connected: true }],
-    })
+  it('throws when the status has no CLI part', async () => {
+    apiDesktop.aiStatus.mockResolvedValue({ node: { installed: true } })
     await expect(aiConnectService.getStatus()).rejects.toThrow()
-  })
-
-  it('passes the tool id through to install and connect', async () => {
-    apiDesktop.installAiTool.mockResolvedValue(undefined)
-    apiDesktop.connectAiTool.mockResolvedValue(undefined)
-    await aiConnectService.installTool('claude-cli')
-    await aiConnectService.connectTool('claude-desktop')
-    expect(apiDesktop.installAiTool).toHaveBeenCalledWith('claude-cli')
-    expect(apiDesktop.connectAiTool).toHaveBeenCalledWith('claude-desktop')
   })
 
   it('forwards valid progress events and drops malformed ones', () => {

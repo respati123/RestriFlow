@@ -13,10 +13,9 @@ ipcRenderer.on(CHANNELS.invite.token, (_event, token: string) => {
   if (inviteHandlers.size) pendingInviteToken = null
 })
 
-type AiToolId = 'codex' | 'claude-cli' | 'claude-desktop' | 'antigravity' | 'gemini'
-type AiConnectStatus = {
+type CliStatus = {
   node: { installed: boolean; version?: string; source?: 'app' | 'system' }
-  tools: Array<{ id: AiToolId; supported: boolean; installed: boolean; connected: boolean }>
+  cli: { installed: boolean; version?: string }
 }
 type NodeInstallProgress = { stage: 'checking' | 'downloading' | 'verifying' | 'extracting' | 'done'; percent?: number }
 
@@ -90,10 +89,8 @@ contextBridge.exposeInMainWorld('apiDesktop', {
     return () => inviteHandlers.delete(handler)
   },
   downloadUpdate: (version: string): Promise<void> => ipcRenderer.invoke(CHANNELS.update.download, version),
-  aiStatus: (): Promise<AiConnectStatus> => ipcRenderer.invoke(CHANNELS.ai.status),
-  installNodeRuntime: (): Promise<string | null> => ipcRenderer.invoke(CHANNELS.ai.installNode),
-  installAiTool: (id: 'codex' | 'claude-cli' | 'gemini'): Promise<void> => ipcRenderer.invoke(CHANNELS.ai.installTool, id),
-  connectAiTool: (id: AiToolId): Promise<void> => ipcRenderer.invoke(CHANNELS.ai.connect, id),
+  aiStatus: (): Promise<CliStatus> => ipcRenderer.invoke(CHANNELS.ai.status),
+  installCli: (): Promise<void> => ipcRenderer.invoke(CHANNELS.ai.install),
   onNodeProgress: (handler: (progress: NodeInstallProgress) => void) => {
     const listener = (_event: unknown, progress: NodeInstallProgress) => handler(progress)
     ipcRenderer.on(CHANNELS.ai.nodeProgress, listener)

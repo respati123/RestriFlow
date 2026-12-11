@@ -1,36 +1,25 @@
 {
   "dialog": {
-    "title": "Hubungkan MCP",
-    "description": "Izinkan Codex, Antigravity, Claude Desktop, Claude CLI, atau Gemini CLI membaca dan mengedit koleksi API lokal kamu lewat server MCP RestriFlow.",
-    "note": "Menghubungkan akan mengganti entri \"api-documentation\" yang sudah ada di pengaturan alat itu. Restart Claude Desktop setelah terhubung.",
+    "title": "RestriFlow CLI",
+    "description": "Pasang perintah restriflow. Setelah itu kamu dan AI tool kamu bisa mengerjakan koleksi API lewat terminal atau MCP.",
+    "nextSteps": "Di terminal baru:\nrestriflow skill install — pasang skill ke AI tool kamu\nrestriflow update — ambil versi terbaru",
     "logLabel": "Log penyiapan",
     "errorFallback": "Terjadi kesalahan."
   },
   "node": {
     "title": "Node.js",
+    "checking": "Memeriksa…",
     "installed": "Sudah terpasang: {{version}} ({{source}})",
     "sourceSystem": "komputer ini",
     "sourceApp": "folder aplikasi",
-    "needed": "Dibutuhkan untuk menjalankan server MCP. Dipasang di folder aplikasi, tanpa hak admin.",
-    "install": "Pasang Node.js",
-    "installing": "Memasang…",
-    "downloading": "Mengunduh {{percent}}%"
+    "needed": "Belum ada. Tombol Pasang akan mengunduhnya dulu ke folder aplikasi, tanpa hak admin.",
+    "downloading": "Mengunduh Node.js {{percent}}%"
   },
-  "tools": {
-    "codex": "Codex",
-    "claudeCli": "Claude CLI",
-    "claudeDesktop": "Claude Desktop",
-    "unsupported": "Tidak tersedia di sistem operasi ini.",
-    "connected": "Terhubung",
-    "notConnected": "Belum terhubung",
+  "cli": {
+    "title": "RestriFlow CLI",
+    "installed": "Terpasang {{version}}",
     "notInstalled": "Belum terpasang",
     "install": "Pasang",
-    "installing": "Memasang…",
-    "connect": "Hubungkan",
-    "connecting": "Menghubungkan…",
-    "reconnect": "Hubungkan ulang",
-    "antigravity": "Antigravity (agy)",
-    "antigravityNotInstalled": "Belum terpasang. Pasang Antigravity dulu, lalu buka dialog ini lagi.",
-    "gemini": "Gemini CLI"
+    "installing": "Memasang…"
   }
 }

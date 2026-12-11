@@ -91,6 +91,8 @@ jobs:
           name: installers-${{ matrix.artifact }}
           path: ${{ matrix.path }}
           if-no-files-found: error
+          # The release keeps the installers; these copies only carry them to the draft-release job.
+          retention-days: 3
 
   draft-release:
     needs: build

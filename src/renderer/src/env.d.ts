@@ -64,10 +64,9 @@ type LocalCommit = {
   pushed: boolean
 }
 
-type AiToolId = 'codex' | 'claude-cli' | 'claude-desktop' | 'antigravity' | 'gemini'
-type AiConnectStatus = {
+type CliStatus = {
   node: { installed: boolean; version?: string; source?: 'app' | 'system' }
-  tools: Array<{ id: AiToolId; supported: boolean; installed: boolean; connected: boolean }>
+  cli: { installed: boolean; version?: string }
 }
 type NodeInstallProgress = { stage: 'checking' | 'downloading' | 'verifying' | 'extracting' | 'done'; percent?: number }
 
@@ -94,10 +93,8 @@ interface Window {
     onInviteToken(handler: (token: string) => void): () => void
     beginBrowserSignIn(cloudUrl: string): Promise<void>
     downloadUpdate(version: string): Promise<void>
-    aiStatus(): Promise<AiConnectStatus>
-    installNodeRuntime(): Promise<string | null>
-    installAiTool(id: 'codex' | 'claude-cli' | 'gemini'): Promise<void>
-    connectAiTool(id: AiToolId): Promise<void>
+    aiStatus(): Promise<CliStatus>
+    installCli(): Promise<void>
     onNodeProgress(handler: (progress: NodeInstallProgress) => void): () => void
     onAiLog(handler: (line: string) => void): () => void
     onConnectAiMenu(handler: () => void): () => void

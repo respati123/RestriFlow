@@ -76,3 +76,32 @@ describe('parseMarkdown inline', () => {
     ])
   })
 })
+
+describe('parseMarkdown tables', () => {
+  const cell = (text: string) => [{ kind: 'text', text }]
+
+  it('reads a header, the delimiter line, and the rows, also right after a paragraph', () => {
+    expect(parseMarkdown('Data:\n| Table | Operation |\n|---|:--:|\n| `orders` | insert |\n\nafter')).toEqual([
+      { kind: 'paragraph', children: cell('Data:') },
+      { kind: 'table', header: [cell('Table'), cell('Operation')], rows: [[[{ kind: 'code', text: 'orders' }], cell('insert')]] },
+      { kind: 'paragraph', children: cell('after') },
+    ])
+  })
+
+  it('keeps an escaped pipe in its cell and gives every row as many cells as the header', () => {
+    expect(parseMarkdown('| A | B |\n| --- | --- |\n| a \\| b |\nc | d | e')).toEqual([
+      {
+        kind: 'table',
+        header: [cell('A'), cell('B')],
+        rows: [
+          [cell('a | b'), []],
+          [cell('c'), cell('d')],
+        ],
+      },
+    ])
+  })
+
+  it('leaves lines with pipes alone when there is no delimiter line', () => {
+    expect(parseMarkdown('a | b\nc | d')).toEqual([{ kind: 'paragraph', children: cell('a | b c | d') }])
+  })
+})
