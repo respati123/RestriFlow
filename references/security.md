@@ -70,7 +70,7 @@ connect-src 'self' <cloud API origin>;
 
 ## Secrets
 
-- Auth tokens, API keys, and saved credentials are encrypted with `safeStorage` in the main process.
+- Auth tokens, API keys, and saved credentials are encrypted with `safeStorage` in the main process. The one exception is the cloud sign-in, which lives in the OS keychain (`src/main/cloud-session.ts`) so the `restriflow` command line shares it; `safeStorage` holds it only on a system without a keychain.
 - Never store secrets in `localStorage`, `sessionStorage`, IndexedDB, plain JSON files, or logs.
 - The renderer never receives a raw refresh token. It asks the main process to make authenticated calls, or receives a short-lived access token only.
 - Secret variables (marked secret in a workspace or environment) are masked in the UI and excluded from sync, export, and logs unless the user opts in.

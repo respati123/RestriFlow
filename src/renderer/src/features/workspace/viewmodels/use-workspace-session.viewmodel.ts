@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WORKSPACE_TEXT } from '@/features/workspace/constants/workspace-text.constants'
 import { maxRestoreAttempts, restoreRetryMs, sessionRestoreFailure } from '@/features/workspace/lib/session-restore'
+import { storedSessionChange } from '@/features/workspace/lib/stored-session'
 import type { ApiUser } from '@/features/workspace/models/cloud-session.model'
 import { cloudAuthService } from '@/features/workspace/services/cloud-auth.service'
 import { sessionService } from '@/features/workspace/services/session.service'
@@ -18,6 +19,7 @@ export function useWorkspaceSessionViewModel(input: SessionInput) {
   const signInFailedMessage = useEffectEvent(() => t(WORKSPACE_TEXT.session.signInFailed))
   const [sessionToken, setSessionToken] = useState<string | null>(null)
   const sessionTokenRef = useRef<string | null>(null)
+  const sessionStoredRef = useRef(false)
   const [user, setUser] = useState<ApiUser | null>(null)
   const [authOpenRequest, setAuthOpenRequest] = useState(0)
   const [authError, setAuthError] = useState('')
@@ -52,6 +54,7 @@ export function useWorkspaceSessionViewModel(input: SessionInput) {
             setSessionToken(token)
             setUser(user)
             const saved = await sessionService.save(token)
+            sessionStoredRef.current = saved
             if (!saved) reportStatus('Session will last until the app closes because secure storage is unavailable on this system.')
             if (inviteTokenDraft) openTeamAfterAuth()
           } catch (error) {
@@ -83,6 +86,7 @@ export function useWorkspaceSessionViewModel(input: SessionInput) {
       try {
         const me = await cloudAuthService.me(token)
         if (!active) return
+        sessionStoredRef.current = true
         setSessionToken(token)
         setUser(me)
       } catch (error) {
@@ -100,6 +104,30 @@ export function useWorkspaceSessionViewModel(input: SessionInput) {
       active = false
       if (retryTimer !== undefined) window.clearTimeout(retryTimer)
     }
+  }, [])
+
+  // The command line shares the stored sign-in, so it is read again when the window is used.
+  const followStoredSession = useEffectEvent(async () => {
+    const stored = await sessionService.load()
+    const change = storedSessionChange(sessionTokenRef.current, stored, sessionStoredRef.current)
+    if (change === 'signOut') {
+      sessionStoredRef.current = false
+      setSessionToken(null)
+      setUser(null)
+      input.onSignedOut()
+    }
+    if (change !== 'adopt' || !stored) return
+    const me = await cloudAuthService.me(stored)
+    sessionStoredRef.current = true
+    setSessionToken(stored)
+    setUser(me)
+  })
+
+  useEffect(() => {
+    // A locked keychain or an unreachable server changes nothing: the next focus tries again.
+    const onFocus = () => void followStoredSession().catch(() => undefined)
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [])
 
   const beginBrowserSignIn = async () => {

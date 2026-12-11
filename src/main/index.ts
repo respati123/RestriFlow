@@ -10,6 +10,7 @@ import { bodyModeSchema } from '../renderer/src/shared/models/api-node.model'
 import { isRecord } from '../renderer/src/shared/utils/record'
 import { CHANNELS } from '../shared/ipc/channels'
 import { connectAiTool, getAiConnectStatus, installCli } from './ai-connect'
+import { clearSession, type LocalSession, loadSession, openKeychain, saveSession } from './cloud-session'
 import { appendCrashLog, clearUncleanExitMarker, errorDetail, takeUncleanExitMarker } from './crash-log'
 import { assertTrustedSender, isTrustedPage } from './ipc-guard'
 import { migrateLegacyDatabase } from './legacy-database'
@@ -691,29 +692,43 @@ ipcMain.handle(CHANNELS.auth.begin, async (event, ...args: unknown[]) => {
   await shell.openExternal(signInUrl(activeSignIn, base))
 })
 
-ipcMain.handle(CHANNELS.session.load, (event, ...args: unknown[]) => {
+const localSession: LocalSession = {
+  read: () => {
+    if (!safeStorage.isEncryptionAvailable()) return null
+    const row = secretRowSchema.optional().parse(database().prepare('SELECT value FROM secrets WHERE key = ?').get('api-session'))
+    return row ? safeStorage.decryptString(Buffer.from(row.value)) : null
+  },
+  write: (token) => {
+    if (!safeStorage.isEncryptionAvailable()) return false
+    database()
+      .prepare('INSERT INTO secrets (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run('api-session', safeStorage.encryptString(token))
+    return true
+  },
+  remove: () => {
+    database().prepare('DELETE FROM secrets WHERE key = ?').run('api-session')
+  },
+}
+
+// Read here, not taken from the renderer, which must not choose whose token it gets.
+const sharedKeychain = () => openKeychain(import.meta.env.VITE_CLOUD_URL || 'http://localhost:5174')
+
+ipcMain.handle(CHANNELS.session.load, async (event, ...args: unknown[]) => {
   assertTrustedSender(event)
   z.tuple([]).parse(args)
-  if (!safeStorage.isEncryptionAvailable()) return null
-  const row = secretRowSchema.optional().parse(database().prepare('SELECT value FROM secrets WHERE key = ?').get('api-session'))
-  return row ? safeStorage.decryptString(Buffer.from(row.value)) : null
+  return loadSession(await sharedKeychain(), localSession)
 })
 
-ipcMain.handle(CHANNELS.session.save, (event, ...args: unknown[]) => {
+ipcMain.handle(CHANNELS.session.save, async (event, ...args: unknown[]) => {
   assertTrustedSender(event)
   const [token] = z.tuple([z.string()]).parse(args)
-  if (!safeStorage.isEncryptionAvailable()) return false
-  const encrypted = safeStorage.encryptString(token)
-  database()
-    .prepare('INSERT INTO secrets (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-    .run('api-session', encrypted)
-  return true
+  return saveSession(await sharedKeychain(), localSession, token)
 })
 
-ipcMain.handle(CHANNELS.session.clear, (event, ...args: unknown[]) => {
+ipcMain.handle(CHANNELS.session.clear, async (event, ...args: unknown[]) => {
   assertTrustedSender(event)
   z.tuple([]).parse(args)
-  database().prepare('DELETE FROM secrets WHERE key = ?').run('api-session')
+  clearSession(await sharedKeychain(), localSession)
 })
 
 // The signed-in account id is not a secret. The MCP server reads it to tag workspaces it creates.
