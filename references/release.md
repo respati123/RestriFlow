@@ -26,6 +26,7 @@ Ask first before you change any release config.
 - Always run from a clean checkout of the tag.
 - `appId`, product name, and file associations never change after the first public release. Changing them breaks updates and user data paths.
 - Do not bundle dev dependencies, source maps for production, `.env` files, or test fixtures.
+- `dependencies` holds only what `src/main` and `src/preload` load at run time. A library used by the renderer goes in `devDependencies`: Vite already bundles it into `out/`, and listing it again ships it twice. `src/main/packaged-dependencies.test.ts` checks this.
 
 ## Code signing
 
