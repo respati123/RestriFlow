@@ -10,5 +10,8 @@
   "joined": "You joined {{name}}",
   "joinedBody": "The workspace is now in your list.",
   "pullNow": "Pull now",
-  "moreChanges": "+{{count}} more"
+  "moreChanges": "+{{count}} more",
+  "syncSucceeded": "Success",
+  "syncInfo": "Sync status",
+  "syncFailed": "Failed"
 }

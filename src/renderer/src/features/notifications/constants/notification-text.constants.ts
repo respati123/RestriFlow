@@ -11,4 +11,5 @@ export const NOTIFICATION_TEXT = {
   updateReadyBody: 'updateReadyBody',
   joined: 'joined',
   joinedBody: 'joinedBody',
+  syncTitle: { success: 'syncSucceeded', info: 'syncInfo', error: 'syncFailed' },
 } as const

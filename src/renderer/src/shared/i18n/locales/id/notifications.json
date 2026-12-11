@@ -10,5 +10,8 @@
   "joined": "Kamu bergabung ke {{name}}",
   "joinedBody": "Workspace ini sekarang ada di daftar kamu.",
   "pullNow": "Tarik sekarang",
-  "moreChanges": "+{{count}} lainnya"
+  "moreChanges": "+{{count}} lainnya",
+  "syncSucceeded": "Berhasil",
+  "syncInfo": "Info sinkronisasi",
+  "syncFailed": "Gagal"
 }

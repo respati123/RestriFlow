@@ -64,6 +64,7 @@
     "stageFirst": "Stage at least one change before committing.",
     "nothingStaged": "There are no staged changes to commit.",
     "saved": "Commit saved locally.",
+    "failed": "The commit could not be saved.",
     "discarded": "Discarded uncommitted changes.",
     "title": "Commit changes",
     "historyTitle": "Commit history",

@@ -64,6 +64,7 @@ export const SYNC_TEXT = {
     stageFirst: 'commit.stageFirst',
     nothingStaged: 'commit.nothingStaged',
     saved: 'commit.saved',
+    failed: 'commit.failed',
     discarded: 'commit.discarded',
     title: 'commit.title',
     historyTitle: 'commit.historyTitle',

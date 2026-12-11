@@ -1,4 +1,4 @@
-import { Bell, CheckCircle2, Info, X } from 'lucide-react'
+import { Bell, CheckCircle2, CircleAlert, Info, X } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { AppNotification, NotificationDetail, NotificationTone } from '@/features/notifications/models/notification.model'
 import { Button, Card, CardDescription, CardTitle } from '@/shared/ui'
@@ -12,7 +12,7 @@ export type NotificationStackViewProps = {
   onDismiss: (id: string) => void
 }
 
-const toneIcon: Record<NotificationTone, typeof Info> = { info: Info, success: CheckCircle2, action: Bell }
+const toneIcon: Record<NotificationTone, typeof Info> = { info: Info, success: CheckCircle2, action: Bell, error: CircleAlert }
 const detailDot: Record<NotificationDetail['kind'], string> = {
   added: 'bg-ok',
   modified: 'bg-warning',
@@ -23,6 +23,7 @@ const toneTile: Record<NotificationTone, string> = {
   info: 'bg-muted text-muted-foreground',
   success: 'bg-ok/15 text-ok',
   action: 'bg-primary/15 text-primary',
+  error: 'bg-destructive/15 text-destructive',
 }
 
 // Stacked in the bottom-right corner, so the tab bar and the Send button stay clear.
@@ -41,6 +42,7 @@ export function NotificationStackView(props: NotificationStackViewProps): ReactE
           <Card
             key={item.id}
             data-testid="notifications-item"
+            role={item.tone === 'error' ? 'alert' : undefined}
             className="pointer-events-auto relative gap-0 bg-card p-4 pr-10 shadow-lg animate-in fade-in slide-in-from-bottom-2"
           >
             <div className="flex items-start gap-3">

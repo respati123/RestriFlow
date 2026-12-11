@@ -1,4 +1,4 @@
-export type NotificationTone = 'info' | 'success' | 'action'
+export type NotificationTone = 'info' | 'success' | 'action' | 'error'
 
 // One changed item in a notification, such as "POST Create invoice".
 export type NotificationDetail = { label: string; kind: 'added' | 'modified' | 'deleted' }
