@@ -34,7 +34,8 @@ type UpdateStatus =
 // is already running and the OS re-invokes it through the api-docs:// protocol
 // (invite links).
 // Keep one data folder for every build. Electron otherwise names it after productName, which changed at the rename.
-app.setPath('userData', join(app.getPath('appData'), 'restriflow'))
+// Unpackaged runs get their own folder, so local testing never touches the installed app's data.
+app.setPath('userData', join(app.getPath('appData'), app.isPackaged ? 'restriflow' : 'restriflow-dev'))
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -222,7 +223,7 @@ function receiveInviteLink(link: string): void {
 
 function database(): DatabaseSync {
   if (!localDatabase) {
-    migrateLegacyDatabase(app.getPath('userData'))
+    if (app.isPackaged) migrateLegacyDatabase(app.getPath('userData'))
     localDatabase = new DatabaseSync(join(app.getPath('userData'), 'workspace.sqlite'))
     localDatabase.exec('PRAGMA busy_timeout = 5000;')
     localDatabase.exec(`
