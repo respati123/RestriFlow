@@ -58,6 +58,9 @@ export type SyncActionsInput = {
   setPendingMerge: Dispatch<SetStateAction<PendingMergeState | null>>
   setMergeChoices: Dispatch<SetStateAction<Record<string, 'local' | 'remote'>>>
   persistActiveWorkspace: (patch: Partial<LocalWorkspace>) => void
+  // Branch-mode sync, for a workspace whose collections each follow a branch.
+  pullBranches: () => Promise<void>
+  pushBranches: () => Promise<void>
 }
 
 // Staging, committing, discarding, pulling, pushing, and merge resolution. Each action decides its outcome in a workflow, then applies it here.
@@ -94,6 +97,8 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     setPendingMerge,
     setMergeChoices,
     persistActiveWorkspace,
+    pullBranches,
+    pushBranches,
   } = input
   const { t: tSync } = useTranslation('sync')
   function stageChanges(changes: WorkspaceChange[], staged: boolean) {
@@ -140,6 +145,7 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
       variables: shareableWorkspaceVariables(stagedVariableSnapshot),
       createdAt: new Date().toISOString(),
       pushed: false,
+      branchId: activeWorkspace.branchId ?? null,
     }
     try {
       await workspaceStorageService.saveCommit(activeWorkspace.id, commit)
@@ -187,6 +193,11 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
       saveWorkspace: (workspace) => workspaceStorageService.saveWorkspace(workspace),
       saveCommit: (workspaceId, commit) => workspaceStorageService.saveCommit(workspaceId, commit),
     })
+    // A workspace that syncs by branch pulls each collection's branch instead. The branch pull reports its own result.
+    if (outcome.kind === 'branches') {
+      await pullBranches()
+      return undefined
+    }
     if (outcome.kind === 'applied') applyPulledState(outcome.applied)
     if (outcome.kind === 'conflicts') {
       setMergeChoices({})
@@ -201,6 +212,10 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
   // Makes a new cloud head with the content of an earlier commit, then pulls it in. Refused while this copy has changes the cloud does not have.
   async function revertToCommit(commitId: string) {
     if (!sessionToken || !activeWorkspace?.cloudId) return
+    if (activeWorkspace.usesBranches) {
+      report('error', tSync(SYNC_TEXT.history.revertBranches))
+      return
+    }
     const unpushed = hasUnpushedChanges({
       localHeadId: activeWorkspace.localHeadId ?? null,
       baseCommitId: activeWorkspace.baseCommitId ?? null,
@@ -237,6 +252,10 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
   // Sends local commits. The workflow decides what happens; this applies the outcome to the workspace's state.
   async function pushWorkspace() {
     if (!sessionToken || !activeWorkspace) return
+    if (activeWorkspace.usesBranches) {
+      await pushBranches()
+      return
+    }
     setSyncStatus(tSync(activeWorkspace.cloudId ? SYNC_TEXT.push.pushing : SYNC_TEXT.push.publishing))
     const outcome = await pushWorkspaceCommits({
       token: sessionToken,

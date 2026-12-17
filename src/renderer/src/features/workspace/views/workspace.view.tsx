@@ -4,6 +4,7 @@ import { CollectionMenuView, DeleteItemDialogView } from '@/features/collection'
 import { OpenApiDialog } from '@/features/docs'
 import { NotificationStackView } from '@/features/notifications'
 import {
+  BranchDialogView,
   CommitDialogView,
   CreateWorkspaceDialogView,
   DiscardDialogView,
@@ -145,6 +146,7 @@ export function WorkspaceView(props: WorkspaceViewProps): ReactElement {
 
       {props.collection.menu && <CollectionMenuView {...props.collection.menu} />}
       <CreateWorkspaceDialogView createWorkspace={props.team.createWorkspace} />
+      <BranchDialogView dialog={props.branches} />
       <TeamDialogView team={props.team.team} />
       <DiscardDialogView {...props.discardDialog} />
       <DeleteItemDialogView deleteDialog={props.collection.deleteDialog} />

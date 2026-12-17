@@ -32,6 +32,11 @@ export const localWorkspaceSchema: z.ZodType<LocalWorkspace, unknown> = z.object
   localHeadId: nullableString,
   role: z.enum(['owner', 'editor', 'viewer']).nullable().optional(),
   accountId: nullableString,
+  // Set once the cloud syncs this workspace by branch. branchId is the branch the working copy follows.
+  usesBranches: z.boolean().optional(),
+  branchId: nullableString.optional(),
+  // Branches this device has. A branch fetched from the cloud is kept here even before it has a commit.
+  localBranchIds: z.array(z.string()).optional(),
 })
 
 export const localCommitSchema: z.ZodType<LocalCommit, unknown> = z.object({
@@ -42,4 +47,6 @@ export const localCommitSchema: z.ZodType<LocalCommit, unknown> = z.object({
   variables: storedVariables,
   createdAt: z.string(),
   pushed: z.boolean(),
+  // The branch the commit was made on. Missing on commits from before branches.
+  branchId: nullableString.optional(),
 })

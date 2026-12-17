@@ -22,8 +22,12 @@ export type SyncFooterInput = {
   historyCount: number
   pendingPushCount: number
   cloudHeadCommitId: string | null | undefined
+  usesBranches: boolean
+  // The branch the working copy follows. Shown next to the sync status, not in its menu.
+  branchName: string | null
   actions: {
     openHistory: () => void
+    openBranches: () => void
     discard: () => void
     openCommit: () => void
     pull: () => void
@@ -36,7 +40,9 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
   const { t } = useTranslation('sync')
   const { workspace, actions, pendingPushCount: pending } = input
   const cloud = Boolean(workspace?.cloudId)
-  const cloudUpdateAvailable = Boolean(workspace?.cloudId && input.cloudHeadCommitId && input.cloudHeadCommitId !== workspace?.baseCommitId)
+  // A workspace that syncs by branch has no single head to follow, so the workspace head does not show an update.
+  const cloudUpdateAvailable =
+    !input.usesBranches && Boolean(workspace?.cloudId && input.cloudHeadCommitId && input.cloudHeadCommitId !== workspace?.baseCommitId)
   const pendingLabel = t(SYNC_TEXT.footer.pendingToPush, { count: pending })
 
   const pushDisabledReason = !input.signedIn
@@ -159,6 +165,11 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
       indicators,
     },
     chevron: '⌃',
+    branch: {
+      label: input.branchName ?? t(SYNC_TEXT.footer.branches),
+      disabled: !input.signedIn || !cloud,
+      onOpen: actions.openBranches,
+    },
     localItems,
     cloudItems,
     pushDisabledReason,

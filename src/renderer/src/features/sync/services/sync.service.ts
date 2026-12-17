@@ -11,7 +11,10 @@ import {
   branchListResponseSchema,
   branchPullResponseSchema,
   branchPushResponseSchema,
-  type CollectionBranch,
+  type MergePreview,
+  mergeApplyResponseSchema,
+  mergePreviewSchema,
+  type WorkspaceBranch,
 } from '@/features/sync/models/collection-branch.model'
 import { apiCall, apiListAll } from '@/lib/api'
 
@@ -19,7 +22,12 @@ const eventsTicketSchema = z.object({ ticket: z.string() })
 
 const pushResponseSchema = z.object({ headCommitId: z.string() })
 const pullResponseSchema = z.object({
-  workspace: z.object({ headCommitId: z.string(), tree: z.array(z.unknown()).optional(), variables: z.unknown().optional() }),
+  workspace: z.object({
+    headCommitId: z.string(),
+    tree: z.array(z.unknown()).optional(),
+    variables: z.unknown().optional(),
+    usesBranches: z.boolean().optional(),
+  }),
 })
 
 // Sends unpushed commits to the cloud. Returns the new head.
@@ -31,10 +39,19 @@ export const syncService = {
   },
 
   // Fetches the cloud version of a workspace: its head, its tree, and its shared variables.
-  pull: async (input: { token: string; cloudId: string }): Promise<{ headCommitId: string; tree: unknown[]; variables: unknown }> => {
+  // usesBranches is true once the workspace syncs by branch. The head tree is then no longer the one to use.
+  pull: async (input: {
+    token: string
+    cloudId: string
+  }): Promise<{ headCommitId: string; tree: unknown[]; variables: unknown; usesBranches: boolean }> => {
     const data = await apiCall(`/api/workspaces/${input.cloudId}/sync/pull`, { token: input.token })
     const { workspace } = pullResponseSchema.parse(data)
-    return { headCommitId: workspace.headCommitId, tree: workspace.tree ?? [], variables: workspace.variables }
+    return {
+      headCommitId: workspace.headCommitId,
+      tree: workspace.tree ?? [],
+      variables: workspace.variables,
+      usesBranches: workspace.usesBranches === true,
+    }
   },
 
   // Lists the cloud commits of a workspace across every page.
@@ -57,45 +74,47 @@ export const syncService = {
     return pushResponseSchema.parse(data).headCommitId
   },
 
-  // The branches of a workspace. Each collection has a main branch, and its own branches made from it.
-  listBranches: async (input: { token: string; cloudId: string }): Promise<CollectionBranch[]> => {
+  // The branches of the workspace. main is the one the others merge into.
+  listBranches: async (input: { token: string; cloudId: string }): Promise<WorkspaceBranch[]> => {
     const data = await apiCall(`/api/workspaces/${input.cloudId}/branches`, { token: input.token })
     return branchListResponseSchema.parse(data).branches
   },
 
-  // A new branch of one collection, made from its main branch or from another branch of the same collection.
-  createBranch: async (input: {
-    token: string
-    cloudId: string
-    collectionKey: string
-    name: string
-    fromBranchId?: string
-  }): Promise<CollectionBranch> => {
+  // A new branch, made from the head of another branch of the workspace.
+  createBranch: async (input: { token: string; cloudId: string; name: string; fromBranchId?: string }): Promise<WorkspaceBranch> => {
     const data = await apiCall(`/api/workspaces/${input.cloudId}/branches`, {
       token: input.token,
       method: 'POST',
-      body: { collectionKey: input.collectionKey, name: input.name, fromBranchId: input.fromBranchId ?? null },
+      body: { name: input.name, fromBranchId: input.fromBranchId ?? null },
     })
     return branchCreateResponseSchema.parse(data).branch
   },
 
-  // The collection at a branch head.
-  pullBranch: async (input: { token: string; cloudId: string; branchId: string }): Promise<BranchPullRecord> => {
-    const data = await apiCall(`/api/workspaces/${input.cloudId}/branches/${input.branchId}/pull`, { token: input.token })
+  // Turns branches on for the workspace. The existing head becomes main. Owner only. Does nothing when branches are on already.
+  enableBranches: async (input: { token: string; cloudId: string }): Promise<WorkspaceBranch[]> => {
+    const data = await apiCall(`/api/workspaces/${input.cloudId}/branches/enable`, { token: input.token, method: 'POST' })
+    return branchListResponseSchema.parse(data).branches
+  },
+
+  // The API docs tree at a branch head.
+  pullBranch: async (input: { token: string; cloudId: string; branchId: string; deliver?: boolean }): Promise<BranchPullRecord> => {
+    const query = input.deliver ? '?deliver=pending' : ''
+    const data = await apiCall(`/api/workspaces/${input.cloudId}/branches/${input.branchId}/pull${query}`, { token: input.token })
     return branchPullResponseSchema.parse(data)
   },
 
-  // Sends commits of one collection to its branch. Each commit holds only that collection's node.
+  // Sends commits to their branch. Each commit holds the whole API docs tree.
   pushBranch: async (input: {
     token: string
     cloudId: string
     branchId: string
     commits: Array<{ id: string; parentIds: string[]; message: string; tree: unknown[] }>
+    absorbPendingIds: string[]
   }): Promise<string | null> => {
     const data = await apiCall(`/api/workspaces/${input.cloudId}/branches/${input.branchId}/push`, {
       token: input.token,
       method: 'POST',
-      body: { commits: input.commits },
+      body: { commits: input.commits, absorbPendingIds: input.absorbPendingIds },
     })
     return branchPushResponseSchema.parse(data).headCommitId
   },
@@ -108,6 +127,28 @@ export const syncService = {
       { token: input.token },
       cloudCommitSchema,
     )
+  },
+
+  // What merging a branch into main would change. Nothing is written.
+  previewBranchMerge: async (input: { token: string; cloudId: string; branchId: string }): Promise<MergePreview> => {
+    const data = await apiCall(`/api/workspaces/${input.cloudId}/branches/${input.branchId}/merge`, { token: input.token })
+    return mergePreviewSchema.parse(data)
+  },
+
+  // Merges a branch into main, with the heads that were previewed. A conflict goes to the newer change on the server.
+  mergeBranch: async (input: {
+    token: string
+    cloudId: string
+    branchId: string
+    mainHeadCommitId: string | null
+    branchHeadCommitId: string | null
+  }) => {
+    const data = await apiCall(`/api/workspaces/${input.cloudId}/branches/${input.branchId}/merge`, {
+      token: input.token,
+      method: 'POST',
+      body: { mainHeadCommitId: input.mainHeadCommitId, branchHeadCommitId: input.branchHeadCommitId },
+    })
+    return mergeApplyResponseSchema.parse(data)
   },
 
   // Makes a new cloud head whose content is the content of an earlier commit. The history itself is kept.

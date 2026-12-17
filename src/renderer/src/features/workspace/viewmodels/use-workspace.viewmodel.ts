@@ -37,6 +37,7 @@ import { workspaceStorageService } from '@/features/workspace/services/workspace
 import { useCloudRealtimeViewModel } from '@/features/workspace/viewmodels/use-cloud-realtime.viewmodel'
 import { useCollectionWidthViewModel } from '@/features/workspace/viewmodels/use-collection-width.viewmodel'
 import { useSendHistoryViewModel } from '@/features/workspace/viewmodels/use-send-history.viewmodel'
+import { useWorkspaceBranchesViewModel } from '@/features/workspace/viewmodels/use-workspace-branches.viewmodel'
 import { useWorkspaceChangesViewModel } from '@/features/workspace/viewmodels/use-workspace-changes.viewmodel'
 import { useWorkspaceChromeViewModel } from '@/features/workspace/viewmodels/use-workspace-chrome.viewmodel'
 import { useCommitHistoryViewModel } from '@/features/workspace/viewmodels/use-workspace-history.viewmodel'
@@ -222,6 +223,10 @@ export function useWorkspaceViewModel() {
       : undefined
   const activeWorkspace = localWorkspaces.find((item) => item.id === currentWorkspaceId)
   const isReadOnly = activeWorkspace?.role === 'viewer'
+  // In branch mode the history and the pending count show the commits of the branch being followed, like git log.
+  const branchCommits = activeWorkspace?.usesBranches
+    ? localCommits.filter((commit) => commit.branchId === activeWorkspace.branchId)
+    : localCommits
   useCloudRealtimeViewModel({
     sessionToken,
     setCloudWorkspaces,
@@ -231,7 +236,7 @@ export function useWorkspaceViewModel() {
   const changes = useWorkspaceChangesViewModel({
     tree,
     workspaceVariables,
-    localCommits,
+    localCommits: branchCommits,
     activeWorkspace,
     cloudWorkspaces,
     stagedSnapshot,
@@ -256,7 +261,7 @@ export function useWorkspaceViewModel() {
   const history = useCommitHistoryViewModel({
     sessionToken,
     activeWorkspace,
-    localCommits,
+    localCommits: branchCommits,
     commitDialogOpen,
     commitDialogView,
     selectedHistoryCommitId,
@@ -437,6 +442,18 @@ export function useWorkspaceViewModel() {
     // One id, so a newer result replaces the previous one.
     notifications.notify({ id: 'sync-result', tone, title: tNotice(NOTIFICATION_TEXT.syncTitle[tone]), body: message })
   }
+  const branches = useWorkspaceBranchesViewModel({
+    sessionToken,
+    activeWorkspace,
+    tree,
+    workspaceVariables,
+    localCommits,
+    setTree,
+    setLocalCommits,
+    persistActiveWorkspace,
+    report: reportSync,
+    setSyncStatus,
+  })
   const syncActions = useWorkspaceSyncActionsViewModel({
     setSyncStatus,
     report: reportSync,
@@ -469,6 +486,8 @@ export function useWorkspaceViewModel() {
     setPendingMerge,
     setMergeChoices,
     persistActiveWorkspace,
+    pullBranches: branches.pullBranches,
+    pushBranches: branches.pushBranches,
   })
   const { stageChanges, stageChange, saveCommit, discardLocalChanges, pullWorkspace, pushWorkspace, applyMergeResolution, revertToCommit } =
     syncActions
@@ -713,8 +732,11 @@ export function useWorkspaceViewModel() {
     historyCount: historyCommits.length,
     pendingPushCount,
     cloudHeadCommitId,
+    usesBranches: Boolean(activeWorkspace?.usesBranches),
+    branchName: branches.activeName,
     actions: {
       openHistory: commitDialog.openHistory,
+      openBranches: branches.openBranches,
       discard: () => setDiscardConfirmOpen(true),
       openCommit: commitDialog.openChanges,
       pull: () => void pullWorkspace(),
@@ -810,6 +832,7 @@ export function useWorkspaceViewModel() {
     sidebar,
     tabbar,
     syncFooter,
+    branches: branches.dialog,
     collection,
     team,
     commitDialog,

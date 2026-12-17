@@ -4,7 +4,7 @@ import { apiCall } from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({ apiCall: vi.fn(), apiListAll: vi.fn(), apiWebSocketUrl: vi.fn() }))
 
-const branch = { id: 'b1', collectionKey: 'users', name: 'main', headCommitId: 'c1', createdBy: 'u1', createdAt: '2026-11-03T00:00:00Z' }
+const branch = { id: 'b1', name: 'main', headCommitId: 'c1', createdBy: 'u1', createdAt: '2026-11-03T00:00:00Z' }
 
 describe('branch calls', () => {
   beforeEach(() => vi.mocked(apiCall).mockReset())
@@ -15,18 +15,18 @@ describe('branch calls', () => {
     expect(vi.mocked(apiCall).mock.calls[0][0]).toBe('/api/workspaces/w1/branches')
   })
 
-  it('creates a branch from main when no source branch is given', async () => {
+  it('creates a branch from the given source branch', async () => {
     vi.mocked(apiCall).mockResolvedValue({ branch: { ...branch, id: 'b2', name: 'add-login' } })
-    await syncService.createBranch({ token: 't', cloudId: 'w1', collectionKey: 'users', name: 'add-login' })
+    await syncService.createBranch({ token: 't', cloudId: 'w1', name: 'add-login', fromBranchId: 'b0' })
     expect(vi.mocked(apiCall).mock.calls[0][1]).toMatchObject({
       method: 'POST',
-      body: { collectionKey: 'users', name: 'add-login', fromBranchId: null },
+      body: { name: 'add-login', fromBranchId: 'b0' },
     })
   })
 
-  it('pulls the collection at a branch head', async () => {
+  it('pulls the tree at a branch head', async () => {
     vi.mocked(apiCall).mockResolvedValue({
-      branch: { id: 'b1', collectionKey: 'users', name: 'main' },
+      branch: { id: 'b1', name: 'main' },
       headCommitId: 'c1',
       tree: [{ id: 'users' }],
     })
@@ -42,6 +42,7 @@ describe('branch calls', () => {
       cloudId: 'w1',
       branchId: 'b1',
       commits: [{ id: 'c2', parentIds: ['c1'], message: 'Edit', tree: [{ id: 'users' }] }],
+      absorbPendingIds: [],
     })
     expect(head).toBe('c2')
     expect(vi.mocked(apiCall).mock.calls[0][1]).toMatchObject({ method: 'POST' })

@@ -52,6 +52,11 @@ type LocalWorkspace = {
   role?: 'owner' | 'editor' | 'viewer' | null
   // The account that owns this copy on this device. Missing on copies saved before accounts existed.
   accountId?: string | null
+  // Set once the cloud syncs this workspace by branch. branchId is the branch the working copy follows.
+  usesBranches?: boolean
+  branchId?: string | null
+  // Branches this device has. A branch fetched from the cloud is kept here even before it has a commit.
+  localBranchIds?: string[]
 }
 
 type LocalCommit = {
@@ -62,6 +67,7 @@ type LocalCommit = {
   variables?: import('./lib/workspace-variables').WorkspaceVariables
   createdAt: string
   pushed: boolean
+  branchId?: string | null
 }
 
 type CliStatus = {

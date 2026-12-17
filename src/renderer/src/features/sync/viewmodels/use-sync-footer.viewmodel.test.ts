@@ -13,7 +13,9 @@ function input(overrides: Partial<SyncFooterInput> = {}): SyncFooterInput {
     historyCount: 0,
     pendingPushCount: 0,
     cloudHeadCommitId: undefined,
-    actions: { openHistory: vi.fn(), discard: vi.fn(), openCommit: vi.fn(), pull: vi.fn(), push: vi.fn() },
+    usesBranches: false,
+    branchName: null,
+    actions: { openHistory: vi.fn(), openBranches: vi.fn(), discard: vi.fn(), openCommit: vi.fn(), pull: vi.fn(), push: vi.fn() },
     ...overrides,
   }
 }
@@ -58,5 +60,38 @@ describe('useSyncFooterViewModel', () => {
     const { result } = renderHook(() => useSyncFooterViewModel(input()))
     expect(result.current.localItems.find((item) => item.key === 'discard')?.disabled).toBe(true)
     expect(result.current.localItems.find((item) => item.key === 'commit')?.disabled).toBe(true)
+  })
+})
+
+describe('branch button in the sync footer', () => {
+  it('shows the followed branch next to the status and opens the branches dialog', () => {
+    const openBranches = vi.fn()
+    const { result } = renderHook(() =>
+      useSyncFooterViewModel(
+        input({
+          signedIn: true,
+          workspace: { name: 'Platform', cloudId: 'c1', baseCommitId: 'h1' },
+          branchName: 'feature',
+          actions: { ...input().actions, openBranches },
+        }),
+      ),
+    )
+    expect(result.current.branch).toMatchObject({ label: 'feature', disabled: false })
+    act(() => result.current.branch.onOpen())
+    expect(openBranches).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back to the plain label when no branch is known', () => {
+    const { result } = renderHook(() =>
+      useSyncFooterViewModel(input({ signedIn: true, workspace: { name: 'Platform', cloudId: 'c1', baseCommitId: 'h1' } })),
+    )
+    expect(result.current.branch.label).toBe('Branches')
+  })
+
+  it('is not in the sync menu', () => {
+    const { result } = renderHook(() =>
+      useSyncFooterViewModel(input({ signedIn: true, workspace: { name: 'Platform', cloudId: 'c1', baseCommitId: 'h1' } })),
+    )
+    expect([...result.current.localItems, ...result.current.cloudItems].map((item) => item.key)).not.toContain('branches')
   })
 })
