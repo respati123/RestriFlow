@@ -4,6 +4,9 @@
     "title": "Respons",
     "duration": "{{ms}} md"
   },
+  "source": {
+    "from": "Dari {{name}}"
+  },
   "empty": {
     "title": "Belum ada respons",
     "description": "Kirim request untuk melihat status, header, waktu, dan body."

@@ -7,6 +7,7 @@ export const RESPONSE_TEXT = {
     title: 'heading.title',
     duration: 'heading.duration',
   },
+  source: { from: 'source.from' },
   empty: {
     title: 'empty.title',
     description: 'empty.description',

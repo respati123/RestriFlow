@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { REQUEST_TEXT } from '@/features/request/constants/request-text.constants'
@@ -29,13 +29,18 @@ import { activeVariableValues, resolveRequestVariables, resolveVariableValue, ty
 import type { ScriptRunResult } from '@/shared/ipc/script-contract'
 import type { RequestNode } from '@/shared/models/api-node.model'
 
-type SendInput = { request: RequestNode; download: boolean; resetKey: string }
+const lastSendKey = 'last-send'
+
+type SendInput = { request: RequestNode; download: boolean; resetKey: string; workspaceId: string }
 
 // A send either reaches the server, or stops with a message. Either way the script runs that happened are kept for the Inspector.
 // A failed send that was blocked by a reference keeps the reference's code, so the UI can offer the right action.
 type SendOutcome =
   | { status: 'sent'; response: ResponseData; scripts: ScriptRuns }
   | { status: 'failed'; message: string; scripts: ScriptRuns; reference?: { code: ReferenceErrorCode; requestId?: string } }
+
+// The response panel is one per workspace: it shows the last send, whichever request is open.
+type LastSend = { outcome: SendOutcome; resetKey: string; requestId: string; requestName: string }
 
 export type SentResult = { requestId: string; status: number; statusText: string; duration: number }
 
@@ -83,7 +88,7 @@ export function useSendRequestViewModel({
 }: {
   readRequest: () => RequestNode
   scriptContext: ScriptContext
-  // Changes when another request opens, so an old response never shows under the new request.
+  // Names the open request, so the panel can tell whether the last response came from it.
   resetKey: string
   // Called after each send that got a response, for the History panel.
   onSent?: (result: SentResult) => void
@@ -199,9 +204,25 @@ export function useSendRequestViewModel({
     }
   }
 
+  // The last send stays in the query cache, so it is still there after another request opens or this view unmounts.
+  const remember = ({ request, resetKey: key, workspaceId }: SendInput, outcome: SendOutcome) =>
+    queryClient.setQueryData<LastSend>([lastSendKey, workspaceId], {
+      outcome,
+      resetKey: key,
+      requestId: request.id,
+      requestName: request.name,
+    })
   const mutation = useMutation({
     mutationFn: ({ request }: SendInput) => runSend(request, { variables: contextRef.current.variables }, []),
-    onSuccess: (outcome, { request, download }) => {
+    onError: (error, input) =>
+      remember(input, {
+        status: 'failed',
+        message: error.message || t(REQUEST_TEXT.send.failed),
+        scripts: { pre: null, post: null, skipped: [] },
+      }),
+    onSuccess: (outcome, input) => {
+      const { request, download } = input
+      remember(input, outcome)
       // A sent request may have saved its response, so the menus that list saved responses reload.
       if (outcome.status === 'sent') void queryClient.invalidateQueries({ queryKey: [savedResponsesKey] })
       if (outcome.status === 'sent')
@@ -215,12 +236,17 @@ export function useSendRequestViewModel({
     },
   })
 
-  const belongsHere = mutation.variables?.resetKey === resetKey
-  const outcome = belongsHere ? mutation.data : undefined
+  const workspaceKey = scriptContext.workspaceId ?? ''
+  const last = useQuery<LastSend>({
+    queryKey: [lastSendKey, workspaceKey],
+    queryFn: skipToken,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  }).data
+  const sendingHere = mutation.isPending && mutation.variables?.workspaceId === workspaceKey
+  const outcome = sendingHere ? undefined : last?.outcome
   let response: ResponseState = { kind: 'empty' }
-  if (!belongsHere) response = { kind: 'empty' }
-  else if (mutation.isPending) response = { kind: 'loading' }
-  else if (mutation.isError) response = { kind: 'error', message: mutation.error.message || t(REQUEST_TEXT.send.failed) }
+  if (sendingHere) response = { kind: 'loading' }
   else if (outcome?.status === 'sent') response = { kind: 'success', data: outcome.response }
   else if (outcome?.status === 'failed') response = { kind: 'error', message: outcome.message }
   const scripts = outcome?.scripts ?? null
@@ -228,7 +254,9 @@ export function useSendRequestViewModel({
 
   // Resolves when the request finishes, whether it worked or not. The result lands in `response` and `scripts`.
   async function send(download = false, requestOverride?: RequestNode): Promise<void> {
-    await mutation.mutateAsync({ request: requestOverride ?? readRequest(), download, resetKey }).catch(() => undefined)
+    await mutation
+      .mutateAsync({ request: requestOverride ?? readRequest(), download, resetKey, workspaceId: contextRef.current.workspaceId ?? '' })
+      .catch(() => undefined)
   }
 
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
@@ -244,6 +272,8 @@ export function useSendRequestViewModel({
 
   return {
     response,
+    // Which request the response in the panel came from.
+    source: last && !sendingHere ? { requestId: last.requestId, name: last.requestName, isCurrent: last.resetKey === resetKey } : null,
     scripts,
     blockedReference,
     isSending: mutation.isPending,

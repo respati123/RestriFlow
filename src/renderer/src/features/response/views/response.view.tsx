@@ -26,8 +26,18 @@ function EmptyLine({ testId, children }: { testId: string; children: string }): 
   )
 }
 
+// Says which request a response belongs to, when it is not the one that is open.
+function SourceNote({ text, className = 'ml-3 truncate' }: { text: string; className?: string }): ReactElement {
+  return (
+    <p className={`${className} text-[12px] text-secondary-foreground`} data-testid={RESPONSE_TEST_IDS.source}>
+      {text}
+    </p>
+  )
+}
+
 export function ResponseView({
   kind,
+  sourceNote,
   isBusy,
   errorMessage,
   hasScripts,
@@ -57,6 +67,7 @@ export function ResponseView({
       <Pane aria-live="polite" aria-busy={isBusy} data-testid={RESPONSE_TEST_IDS.container}>
         <PaneHead>
           <h2 className="text-[13px] font-bold">{t(RESPONSE_TEXT.heading.title)}</h2>
+          {sourceNote && <SourceNote text={sourceNote} />}
         </PaneHead>
         <PaneBody>
           {kind === 'empty' && (
@@ -130,6 +141,7 @@ export function ResponseView({
           </div>
         )}
       </PaneHead>
+      {sourceNote && <SourceNote text={sourceNote} className="flex-none border-b border-border px-4 py-1.5" />}
       {kind === 'error' && (
         <div className="flex-none border-b border-border px-4 py-3" data-testid={RESPONSE_TEST_IDS.error}>
           <p className="text-[13px] font-semibold text-destructive">{t(RESPONSE_TEXT.error.title)}</p>

@@ -337,4 +337,62 @@ describe('script values with references', () => {
 
     expect(runScript.mock.calls[0][0].variables.globals).toEqual({ userId: '7' })
   })
+
+  it('keeps the last response in the panel when another request opens, and says which request it came from', async () => {
+    const send = vi
+      .spyOn(requestService, 'send')
+      .mockResolvedValueOnce(okResponse)
+      .mockResolvedValueOnce({ ...okResponse, status: 500 })
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const context: ScriptContext = { variables, activeEnvironmentId: 'dev', updateVariables: vi.fn(), workspaceId: 'workspace' }
+    const open = { login: makeRequest({ id: 'login', name: 'Login' }), health: makeRequest({ id: 'health', name: 'Health Check' }) }
+    const { result, rerender } = renderHook(
+      ({ id }: { id: keyof typeof open }) =>
+        useSendRequestViewModel({ readRequest: () => open[id], scriptContext: context, resetKey: `workspace:${id}` }),
+      { wrapper, initialProps: { id: 'login' } },
+    )
+    const status = () => (result.current.response.kind === 'success' ? result.current.response.data.status : result.current.response.kind)
+
+    expect(result.current.source).toBeNull()
+    await act(async () => {
+      await result.current.send()
+    })
+    expect(status()).toBe(200)
+    expect(result.current.source).toEqual({ requestId: 'login', name: 'Login', isCurrent: true })
+
+    rerender({ id: 'health' })
+    expect(status()).toBe(200)
+    expect(result.current.source).toEqual({ requestId: 'login', name: 'Login', isCurrent: false })
+
+    await act(async () => {
+      await result.current.send()
+    })
+    expect(status()).toBe(500)
+    rerender({ id: 'login' })
+    expect(status()).toBe(500)
+    expect(result.current.source).toEqual({ requestId: 'health', name: 'Health Check', isCurrent: false })
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not show the response of another workspace', async () => {
+    vi.spyOn(requestService, 'send').mockResolvedValue(okResponse)
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const { result, rerender } = renderHook(
+      ({ workspaceId }: { workspaceId: string }) =>
+        useSendRequestViewModel({
+          readRequest: () => makeRequest({}),
+          scriptContext: { variables, activeEnvironmentId: 'dev', updateVariables: vi.fn(), workspaceId },
+          resetKey: `${workspaceId}:r1`,
+        }),
+      { wrapper, initialProps: { workspaceId: 'a' } },
+    )
+    await act(async () => {
+      await result.current.send()
+    })
+    expect(result.current.response.kind).toBe('success')
+    rerender({ workspaceId: 'b' })
+    expect(result.current.response.kind).toBe('empty')
+  })
 })

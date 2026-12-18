@@ -23,6 +23,7 @@ export function useResponseViewModel({
   scripts = null,
   onSaveExample,
   requestId,
+  sourceName = '',
 }: {
   response: ResponseState
   scripts?: ScriptRuns | null
@@ -30,6 +31,8 @@ export function useResponseViewModel({
   onSaveExample?: (example: SavedExample) => void
   // The request this response belongs to. Needed to refer to its saved response.
   requestId?: string
+  // The name of the request this response came from, when it is not the open one.
+  sourceName?: string
 }) {
   const { t } = useTranslation('response')
   const requestReference = useContext(VariableReferenceContext)
@@ -91,6 +94,7 @@ export function useResponseViewModel({
 
   return {
     kind: response.kind,
+    sourceNote: sourceName ? t(RESPONSE_TEXT.source.from, { name: sourceName }) : '',
     isBusy: response.kind === 'loading',
     errorMessage: response.kind === 'error' ? response.message : '',
     hasScripts: scripts !== null,

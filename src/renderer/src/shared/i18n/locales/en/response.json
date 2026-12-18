@@ -4,6 +4,9 @@
     "title": "Response",
     "duration": "{{ms}} ms"
   },
+  "source": {
+    "from": "From {{name}}"
+  },
   "empty": {
     "title": "No response yet",
     "description": "Send the request to inspect status, headers, timing, and body."

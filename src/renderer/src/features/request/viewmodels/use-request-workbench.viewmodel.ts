@@ -101,11 +101,14 @@ export function useRequestWorkbenchViewModel({
   })
   const timers = useSendTimersViewModel({ readRequest: readLatestRequest, send: sender.send })
   const clientCode = useClientCodeViewModel({ readRequest: readLatestRequest, resolvedVariables, scriptContext })
+  const foreignResponse = sender.source?.isCurrent === false
   const response = useResponseViewModel({
     response: sender.response,
     scripts: sender.scripts,
-    onSaveExample: readOnly ? undefined : contract.onSaveExample,
-    requestId: request.id,
+    // The panel can hold the response of another request. Saving it as an example would put it in the wrong request.
+    onSaveExample: readOnly || foreignResponse ? undefined : contract.onSaveExample,
+    requestId: sender.source?.requestId ?? request.id,
+    sourceName: foreignResponse ? sender.source?.name : '',
   })
   const indicators = requestTabIndicators(request)
   const resolved = resolveUrl(request.url, suggestions)
