@@ -15,7 +15,15 @@ import { appendCrashLog, clearUncleanExitMarker, errorDetail, takeUncleanExitMar
 import { assertTrustedSender, isTrustedPage } from './ipc-guard'
 import { migrateLegacyDatabase } from './legacy-database'
 import { dropCopiedSchemasFromLargeRows } from './oversized-rows'
-import { listSavedResponses, readSavedResponse, saveResponse, storeIdSchema } from './response-store'
+import {
+  listSavedResponses,
+  liveSavedResponseIds,
+  pruneSavedResponses,
+  readSavedResponse,
+  removeSavedResponses,
+  saveResponse,
+  storeIdSchema,
+} from './response-store'
 import { runScript } from './scripts/script-engine'
 import { attemptMatches, openSignInBox, parseSignInLink, type SignInAttempt, signInUrl, startSignInAttempt } from './sign-in'
 import { localVaultId, removeWorkspaceRows } from './workspace-removal'
@@ -115,7 +123,7 @@ const keyValueRowSchema = z.object({
 })
 
 const apiRequestSchema = z.object({
-  savedResponse: z.object({ workspaceId: storeIdSchema, requestId: storeIdSchema }).optional(),
+  savedResponse: z.object({ workspaceId: storeIdSchema, requestId: storeIdSchema, environmentId: storeIdSchema.nullable() }).optional(),
   method: z.string(),
   url: z.string(),
   headers: z.array(z.object({ name: z.string(), value: z.string(), enabled: z.boolean() })),
@@ -322,6 +330,9 @@ function persistWorkspace(workspace: LocalWorkspace, overwrite = false): boolean
     sendToWindow(CHANNELS.workspace.externalChange)
     return false
   }
+  // Saved responses of deleted requests and environments are removed, so their tokens do not stay on disk. Best effort.
+  const live = liveSavedResponseIds(workspace)
+  void pruneSavedResponses(app.getPath('userData'), workspace.id, live.requestIds, live.environmentIds).catch(() => undefined)
   return canEncrypt || secretRows.every((item) => !item.value)
 }
 
@@ -539,6 +550,7 @@ ipcMain.handle(CHANNELS.request.send, async (event, ...args: unknown[]) => {
       ...request.savedResponse,
       status: response.status,
       statusText: response.statusText,
+      url: targetUrl.toString(),
       headers: Object.fromEntries(response.headers.entries()),
       body,
     }).catch(() => undefined)
@@ -557,18 +569,23 @@ ipcMain.handle(CHANNELS.request.send, async (event, ...args: unknown[]) => {
   }
 })
 
-const savedResponseTargetSchema = z.object({ workspaceId: storeIdSchema, requestId: storeIdSchema })
+const savedResponseEnvironmentSchema = storeIdSchema.nullable()
+const savedResponseTargetSchema = z.object({
+  workspaceId: storeIdSchema,
+  requestId: storeIdSchema,
+  environmentId: savedResponseEnvironmentSchema,
+})
 
 ipcMain.handle(CHANNELS.response.listSaved, async (event, ...args: unknown[]) => {
   assertTrustedSender(event)
-  const [input] = z.tuple([z.object({ workspaceId: storeIdSchema })]).parse(args)
-  return listSavedResponses(app.getPath('userData'), input.workspaceId)
+  const [input] = z.tuple([z.object({ workspaceId: storeIdSchema, environmentId: savedResponseEnvironmentSchema })]).parse(args)
+  return listSavedResponses(app.getPath('userData'), input.workspaceId, input.environmentId)
 })
 
 ipcMain.handle(CHANNELS.response.readSaved, async (event, ...args: unknown[]) => {
   assertTrustedSender(event)
   const [target] = z.tuple([savedResponseTargetSchema]).parse(args)
-  return (await readSavedResponse(app.getPath('userData'), target.workspaceId, target.requestId)) ?? null
+  return (await readSavedResponse(app.getPath('userData'), target.workspaceId, target.requestId, target.environmentId)) ?? null
 })
 
 ipcMain.handle(CHANNELS.scripts.run, async (event, ...args: unknown[]) => {
@@ -627,6 +644,7 @@ ipcMain.handle(CHANNELS.workspace.remove, (event, ...args: unknown[]) => {
   const [workspaceId] = z.tuple([z.string()]).parse(args)
   if (workspaceId === localVaultId) return false
   workspaceRows.forget(workspaceId)
+  void removeSavedResponses(app.getPath('userData'), workspaceId).catch(() => undefined)
   return removeWorkspaceRows(database(), workspaceId)
 })
 

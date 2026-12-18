@@ -9,11 +9,11 @@ import type { VariableSuggestion } from '@/shared/components/variable-field'
 export const savedResponsesKey = 'saved-responses'
 
 // The saved responses of the workspace, as menu entries for the variable fields.
-export function useSavedResponsesViewModel(workspaceId: string): { suggestions: VariableSuggestion[] } {
+export function useSavedResponsesViewModel(workspaceId: string, environmentId: string | null): { suggestions: VariableSuggestion[] } {
   const { t } = useTranslation('response')
   const query = useQuery({
-    queryKey: [savedResponsesKey, workspaceId],
-    queryFn: () => savedResponseService.list(workspaceId),
+    queryKey: [savedResponsesKey, workspaceId, environmentId],
+    queryFn: () => savedResponseService.list(workspaceId, environmentId),
     enabled: Boolean(workspaceId),
   })
   const suggestions = savedResponseSuggestions(query.data ?? [], (summary) =>

@@ -11,6 +11,7 @@ import {
   useCollectionTreeViewModel,
 } from '@/features/collection'
 import { NOTIFICATION_TEXT, teamUpdateDismissMs, useNotificationsViewModel } from '@/features/notifications'
+import { useReferenceEditViewModel } from '@/features/request'
 import { useSavedResponsesViewModel } from '@/features/response'
 import {
   type CloudWorkspace,
@@ -59,6 +60,7 @@ import {
   workspaceVariablesChangeId,
 } from '@/lib/workspace-variables'
 import type { VariableSuggestion } from '@/shared/components/variable-field'
+import type { ReferenceEditRequest, ReferenceRequest } from '@/shared/components/variable-reference-context'
 import type { ApiNode } from '@/shared/models/api-node.model'
 
 export function useWorkspaceViewModel() {
@@ -82,6 +84,7 @@ export function useWorkspaceViewModel() {
     setOpenApiDialogOpen(true)
   }
   const [quickEditTarget, setQuickEditTarget] = useState<{ name: string; sourceValue: string } | null>(null)
+  const [referenceTarget, setReferenceTarget] = useState<ReferenceEditRequest | null>(null)
   const [secureStorageAvailable, setSecureStorageAvailable] = useState(true)
   const [localWorkspaces, setLocalWorkspaces] = useState<LocalWorkspace[]>([])
   const [currentWorkspaceId, setCurrentWorkspaceId] = useState('')
@@ -281,7 +284,7 @@ export function useWorkspaceViewModel() {
     historyDiffRows,
   } = history
   const resolvedVariables = activeVariableValues(workspaceVariables, activeEnvironmentId)
-  const savedResponses = useSavedResponsesViewModel(currentWorkspaceId)
+  const savedResponses = useSavedResponsesViewModel(currentWorkspaceId, activeEnvironmentId)
   const variableSuggestions: VariableSuggestion[] = (() => {
     const environment = workspaceVariables.environments.find((item) => item.id === activeEnvironmentId)
     const seen = new Set<string>()
@@ -417,7 +420,32 @@ export function useWorkspaceViewModel() {
     activeEnvironmentId,
     updateVariables: updateWorkspaceVariables,
     workspaceId: currentWorkspaceId,
+    lookup: {
+      request: (requestId: string) => {
+        const node = treeIndex.nodeById.get(requestId)
+        return node?.kind === 'request' ? node : undefined
+      },
+      folderName: (requestId: string) => {
+        const parentId = treeIndex.parentFolderById.get(requestId) ?? ''
+        return parentId ? (treeIndex.nodeById.get(parentId)?.name ?? '') : ''
+      },
+    },
   }
+  const referenceEdit = useReferenceEditViewModel({
+    target: referenceTarget,
+    tree,
+    workspaceId: currentWorkspaceId,
+    environmentId: activeEnvironmentId,
+    currentRequest: scriptContext.lookup.request(selectedRequestId),
+    currentFolder: scriptContext.lookup.folderName(selectedRequestId),
+    variables: workspaceVariables,
+    environment: workspaceVariables.environments.find((environment) => environment.id === activeEnvironmentId) ?? null,
+    onClose: () => setReferenceTarget(null),
+    onOpenRequest: openRequestTab,
+    onSaveVariable: saveQuickVariable,
+  })
+  // Handed to the variable fields through context, so no field needs a new prop.
+  const requestReference: ReferenceRequest = (request) => setReferenceTarget(request)
   const sendHistory = useSendHistoryViewModel()
   const { activeRequest, updateActiveRequest, requestWorkbench } = useWorkspaceRequestViewModel({
     selectedRequestId,
@@ -860,6 +888,9 @@ export function useWorkspaceViewModel() {
     quickEditTarget,
     setQuickEditTarget,
     variableQuickEdit,
+    referenceEdit,
+    requestReference,
+    referenceRequestName: (requestId: string) => scriptContext.lookup.request(requestId)?.name,
     variablesDialog,
     environmentTab,
     secureStorageAvailable,

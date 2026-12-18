@@ -58,7 +58,7 @@
     "empty": "No variables yet.",
     "add": "Add variable",
     "reservedNameTitle": "Reserved name",
-    "reservedName": "Names that start with response. are reserved for saved responses. A variable with this name is never used. Rename it."
+    "reservedName": "Names that start with response. or request. are reserved for references. A variable with this name is never used. Rename it."
   },
   "quickEdit": {
     "eyebrow": "Workspace variable",

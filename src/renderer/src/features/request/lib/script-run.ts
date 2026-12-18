@@ -10,6 +10,11 @@ export interface ScriptContext {
   updateVariables: (next: WorkspaceVariables) => void
   // The workspace the request belongs to. Without it, the response is not saved for later references.
   workspaceId?: string
+  // Finds a request in the collection by id, and the name of its folder ('' at the top level). Response references use them.
+  lookup?: {
+    request: (requestId: string) => RequestNode | undefined
+    folderName: (requestId: string) => string
+  }
 }
 
 export function activeEnvironment(variables: WorkspaceVariables, environmentId: string | null): WorkspaceEnvironment | undefined {

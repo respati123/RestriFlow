@@ -38,6 +38,9 @@ export function ResponseView({
   bodyText,
   bodyLanguage,
   bodyLanguageLabel,
+  referenceStatus,
+  copyRef,
+  saveVariable,
   copy,
   saveExample,
   headerRows,
@@ -140,6 +143,9 @@ export function ResponseView({
               <CodeView text={bodyText} language={bodyLanguage} testId={RESPONSE_TEST_IDS.body} />
               <PaneBar>
                 <span className="min-w-0 flex-1">{bodyLanguageLabel}</span>
+                <span role="status" className="text-sm text-muted-foreground">
+                  {referenceStatus}
+                </span>
                 <Button
                   variant="link"
                   data-testid={RESPONSE_TEST_IDS.saveExample}
@@ -147,6 +153,17 @@ export function ResponseView({
                   onClick={saveExample.onClick}
                 >
                   {saveExample.label}
+                </Button>
+                <Button variant="link" data-testid={RESPONSE_TEST_IDS.copyRef} disabled={copyRef.disabled} onClick={copyRef.onClick}>
+                  {copyRef.label}
+                </Button>
+                <Button
+                  variant="link"
+                  data-testid={RESPONSE_TEST_IDS.saveVariable}
+                  disabled={saveVariable.disabled}
+                  onClick={saveVariable.onClick}
+                >
+                  {saveVariable.label}
                 </Button>
                 <Button variant="link" data-testid={RESPONSE_TEST_IDS.copy} onClick={copy.onClick}>
                   {copy.label}

@@ -57,7 +57,7 @@
     "empty": "Belum ada variabel.",
     "add": "Tambah variabel",
     "reservedNameTitle": "Nama yang dipesan",
-    "reservedName": "Nama yang diawali response. dipakai untuk response tersimpan. Variabel dengan nama ini tidak akan dipakai. Ganti namanya."
+    "reservedName": "Nama yang diawali response. atau request. dipakai untuk referensi. Variabel dengan nama ini tidak akan dipakai. Ganti namanya."
   },
   "quickEdit": {
     "eyebrow": "Variabel workspace",

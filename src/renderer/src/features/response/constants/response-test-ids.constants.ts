@@ -2,6 +2,8 @@ export const RESPONSE_TEST_IDS = {
   container: 'response-view-container',
   copy: 'response-view-copy-button',
   saveExample: 'response-view-save-example-button',
+  copyRef: 'response-view-copy-ref-button',
+  saveVariable: 'response-view-save-variable-button',
   empty: 'response-view-empty',
   loading: 'response-view-loading',
   error: 'response-view-error',

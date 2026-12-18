@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+  collectResponseReferences,
   isResponseReference,
+  ResponseReferenceError,
   referencedRequestIds,
+  referenceLabel,
+  resolveRequestReference,
   resolveResponseReference,
+  responseNeedsSend,
   type SavedResponseSnapshot,
   type SavedResponses,
   savedResponseSuggestions,
+  splitReference,
+  variableNamesIn,
 } from '@/lib/response-references'
 import { resolveRequestVariables } from '@/lib/workspace-variables'
 import type { RequestNode } from '@/shared/models/api-node.model'
@@ -14,6 +21,7 @@ const login: SavedResponseSnapshot = {
   savedAt: '2026-11-10T10:00:00.000Z',
   status: 200,
   statusText: 'OK',
+  url: 'https://api.example.com/login',
   headers: { location: '/users/1', 'content-type': 'application/json' },
   body: JSON.stringify({
     data: { accessToken: 'abc.def', id: 7, roles: ['admin', 'dev'], active: true, nothing: null, profile: { city: 'Jakarta' } },
@@ -109,7 +117,7 @@ describe('resolveResponseReference', () => {
   })
 
   it('refuses an unknown attribute, a missing attribute, and an unsupported path', () => {
-    expect(() => resolveResponseReference('response.login.url', saved)).toThrow('Unknown response attribute "url"')
+    expect(() => resolveResponseReference('response.login.cookie', saved)).toThrow('Unknown response attribute "cookie"')
     expect(() => resolveResponseReference('response.login', saved)).toThrow('needs an attribute')
     expect(() => resolveResponseReference('response.login.body.data.id', saved)).toThrow('must start with $')
     expect(() => resolveResponseReference("response.login.body.$['data']", saved)).toThrow('is not supported')
@@ -198,5 +206,105 @@ describe('savedResponseSuggestions', () => {
     )
 
     expect(suggestions.every((item) => item.secret === true && !('value' in item))).toBe(true)
+  })
+})
+
+describe('reference options and triggers', () => {
+  it('reads the trigger after the pipe, and never is the default', () => {
+    expect(splitReference('response.login.body.$.id')).toEqual({ name: 'response.login.body.$.id', trigger: { kind: 'never' } })
+    expect(splitReference('response.login.body.$.id|trigger=noHistory').trigger).toEqual({ kind: 'noHistory' })
+    expect(splitReference('response.login.header.Authorization|trigger=expired,maxAge=3600')).toEqual({
+      name: 'response.login.header.Authorization',
+      trigger: { kind: 'expired', maxAgeSeconds: 3600 },
+    })
+  })
+
+  it('refuses an unknown option, an expired trigger without maxAge, and a maxAge out of range', () => {
+    expect(() => splitReference('response.login.raw|trigger=always')).toThrow(ResponseReferenceError)
+    expect(() => splitReference('response.login.raw|trigger=expired')).toThrow('needs maxAge')
+    expect(() => splitReference('response.login.raw|trigger=expired,maxAge=0')).toThrow('not supported')
+  })
+
+  it('resolves the url a response was sent to', () => {
+    expect(resolveResponseReference('response.login.url', saved)).toBe('https://api.example.com/login')
+  })
+
+  it('gives a missing response its own code, so the UI can offer to send it first', () => {
+    try {
+      resolveResponseReference('response.never.raw', saved)
+      expect.unreachable()
+    } catch (error) {
+      expect(error).toBeInstanceOf(ResponseReferenceError)
+      expect((error as ResponseReferenceError).code).toBe('missing-response')
+      expect((error as ResponseReferenceError).requestId).toBe('never')
+    }
+  })
+
+  it('collects every response reference with its trigger, and only the ids used in the texts', () => {
+    expect(collectResponseReferences(['{{response.login.raw|trigger=noHistory}}', '{{response.login.body.$.id}}'])).toEqual([
+      { requestId: 'login', trigger: { kind: 'noHistory' } },
+      { requestId: 'login', trigger: { kind: 'never' } },
+    ])
+  })
+
+  it('decides when a referenced request must be sent first', () => {
+    const now = new Date('2026-11-10T10:10:00.000Z')
+    const fresh = { ...login, savedAt: '2026-11-10T10:09:30.000Z' }
+    const old = { ...login, savedAt: '2026-11-10T09:00:00.000Z' }
+    expect(responseNeedsSend(undefined, { kind: 'never' }, now)).toBe(false)
+    expect(responseNeedsSend(undefined, { kind: 'noHistory' }, now)).toBe(true)
+    expect(responseNeedsSend(fresh, { kind: 'noHistory' }, now)).toBe(false)
+    expect(responseNeedsSend(fresh, { kind: 'expired', maxAgeSeconds: 60 }, now)).toBe(false)
+    expect(responseNeedsSend(old, { kind: 'expired', maxAgeSeconds: 60 }, now)).toBe(true)
+    expect(responseNeedsSend(undefined, { kind: 'expired', maxAgeSeconds: 60 }, now)).toBe(true)
+  })
+
+  it('lists the variable names in a text, and leaves references out', () => {
+    expect(variableNamesIn('{{base}}/x/{{response.login.raw}}/{{token}}/{{base}}')).toEqual(['base', 'token'])
+  })
+})
+
+describe('request references', () => {
+  const info = {
+    name: 'Get user',
+    folder: 'Users',
+    url: 'https://api.example.com/users',
+    query: [{ name: 'page', value: '2', enabled: true }],
+    headers: [{ name: 'X-Id', value: 'abc', enabled: true }],
+  }
+
+  it('reads the name, folder, url, a query parameter, and a header of the request being sent', () => {
+    expect(resolveRequestReference('request.name', info)).toBe('Get user')
+    expect(resolveRequestReference('request.folder', info)).toBe('Users')
+    expect(resolveRequestReference('request.url', info)).toBe('https://api.example.com/users')
+    expect(resolveRequestReference('request.query.page', info)).toBe('2')
+    expect(resolveRequestReference('request.header.x-id', info)).toBe('abc')
+  })
+
+  it('refuses a parameter that is not set, and a value that still uses a variable', () => {
+    expect(() => resolveRequestReference('request.query.missing', info)).toThrow(ResponseReferenceError)
+    expect(() => resolveRequestReference('request.url', { ...info, url: '{{base}}/users' })).toThrow('Reference the variable instead')
+  })
+})
+
+describe('referenceLabel', () => {
+  const names = (id: string) => (id === 'abc-123' ? 'Login' : undefined)
+
+  it('shows the request name and the path without $', () => {
+    expect(referenceLabel('response.abc-123.body.$.data.token', names)).toBe('Login › data.token')
+    expect(referenceLabel('response.abc-123.body.$[0].id', names)).toBe('Login › [0].id')
+    expect(referenceLabel('response.abc-123.body.$', names)).toBe('Login › body')
+  })
+
+  it('names the other attributes, and drops the trigger option', () => {
+    expect(referenceLabel('response.abc-123.header.Content-Type', names)).toBe('Login › header Content-Type')
+    expect(referenceLabel('response.abc-123.raw|trigger=noHistory', names)).toBe('Login › raw')
+    expect(referenceLabel('response.abc-123.url', names)).toBe('Login › url')
+  })
+
+  it('keeps the id of an unknown request, and other text as it is', () => {
+    expect(referenceLabel('response.gone.body.$.id', names)).toBe('gone › id')
+    expect(referenceLabel('request.name', names)).toBe('request.name')
+    expect(referenceLabel('response.abc-123.raw|bogus=1', names)).toBe('response.abc-123.raw|bogus=1')
   })
 })

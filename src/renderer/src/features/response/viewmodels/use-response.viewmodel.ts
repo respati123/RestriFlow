@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RESPONSE_TEXT } from '@/features/response/constants/response-text.constants'
 import { cookieParts, formatResponseBody, responseCookies } from '@/features/response/lib/response-export'
 import { type ResponseState, type ResponseTab, responseTabSchema, type ScriptRuns } from '@/features/response/models/response.model'
+import { VariableReferenceContext } from '@/shared/components/variable-reference-context'
 import { formatBytes } from '@/shared/lib/format-bytes'
 
 export type SavedExample = { statusCode: string; description: string; mediaType: string; body: string }
@@ -21,13 +22,17 @@ export function useResponseViewModel({
   response,
   scripts = null,
   onSaveExample,
+  requestId,
 }: {
   response: ResponseState
   scripts?: ScriptRuns | null
   // Missing when the workspace is read only.
   onSaveExample?: (example: SavedExample) => void
+  // The request this response belongs to. Needed to refer to its saved response.
+  requestId?: string
 }) {
   const { t } = useTranslation('response')
+  const requestReference = useContext(VariableReferenceContext)
   // A choice only counts for the response it was made on, so every new response starts on the body tab.
   // A send that stopped before the response has no body, so it starts on the console, which says why.
   // The response object is rebuilt on each render, so a choice is tied to what the response holds.
@@ -37,6 +42,7 @@ export function useResponseViewModel({
   const tab = choice?.responseKey === responseKey ? choice.tab : defaultTab
 
   const [copiedKey, setCopiedKey] = useState<unknown>(null)
+  const [referenceStatus, setReferenceStatus] = useState('')
   const data = response.kind === 'success' ? response.data : null
   const body = data ? formatResponseBody(data.body) : ''
   const isJson = body !== '' && isJsonText(body)
@@ -120,6 +126,32 @@ export function useResponseViewModel({
           description: data.statusText,
           mediaType: isJson ? 'application/json' : 'text/plain',
           body,
+        })
+      },
+    },
+    saveVariable: {
+      label: t(RESPONSE_TEXT.body.saveVariable),
+      disabled: !data || !requestId || !requestReference,
+      onClick: () => {
+        if (!requestId || !requestReference) return
+        requestReference({ requestId, saveVariable: true })
+      },
+    },
+    referenceStatus,
+    copyRef: {
+      label: t(RESPONSE_TEXT.body.copyRef),
+      disabled: !data || !requestId || !requestReference,
+      // Opens the reference editor on this request's response. The chosen reference is copied, not inserted.
+      onClick: () => {
+        if (!requestId || !requestReference) return
+        requestReference({
+          requestId,
+          insert: (text) => {
+            navigator.clipboard.writeText(`{{${text}}}`).then(
+              () => setReferenceStatus(t(RESPONSE_TEXT.body.referenceCopied)),
+              () => setReferenceStatus(t(RESPONSE_TEXT.body.referenceCopyFailed)),
+            )
+          },
         })
       },
     },

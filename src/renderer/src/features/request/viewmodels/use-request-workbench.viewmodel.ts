@@ -100,11 +100,12 @@ export function useRequestWorkbenchViewModel({
     runErrorMessage: postRun?.error ?? '',
   })
   const timers = useSendTimersViewModel({ readRequest: readLatestRequest, send: sender.send })
-  const clientCode = useClientCodeViewModel({ readRequest: readLatestRequest, resolvedVariables })
+  const clientCode = useClientCodeViewModel({ readRequest: readLatestRequest, resolvedVariables, scriptContext })
   const response = useResponseViewModel({
     response: sender.response,
     scripts: sender.scripts,
     onSaveExample: readOnly ? undefined : contract.onSaveExample,
+    requestId: request.id,
   })
   const indicators = requestTabIndicators(request)
   const resolved = resolveUrl(request.url, suggestions)

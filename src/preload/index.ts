@@ -52,9 +52,10 @@ ipcRenderer.on(CHANNELS.auth.failed, (_event, reason: string) => {
 contextBridge.exposeInMainWorld('apiDesktop', {
   sendRequest: (request: ApiRequest) => ipcRenderer.invoke(CHANNELS.request.send, request),
   runScript: (input: unknown) => ipcRenderer.invoke(CHANNELS.scripts.run, input),
-  listSavedResponses: (workspaceId: string) => ipcRenderer.invoke(CHANNELS.response.listSaved, { workspaceId }),
-  readSavedResponse: (workspaceId: string, requestId: string) =>
-    ipcRenderer.invoke(CHANNELS.response.readSaved, { workspaceId, requestId }),
+  listSavedResponses: (workspaceId: string, environmentId: string | null) =>
+    ipcRenderer.invoke(CHANNELS.response.listSaved, { workspaceId, environmentId }),
+  readSavedResponse: (workspaceId: string, environmentId: string | null, requestId: string) =>
+    ipcRenderer.invoke(CHANNELS.response.readSaved, { workspaceId, environmentId, requestId }),
   selectFile: (): Promise<{ path: string; name: string } | null> => ipcRenderer.invoke(CHANNELS.file.select),
   loadWorkspace: (legacyTree: unknown[]) => ipcRenderer.invoke(CHANNELS.workspace.load, legacyTree),
   saveWorkspace: (workspace: LocalWorkspace, options?: { overwrite: boolean }): Promise<boolean> =>

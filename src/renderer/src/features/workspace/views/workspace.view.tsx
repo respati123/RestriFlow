@@ -3,6 +3,7 @@ import { AiConnectView } from '@/features/ai-connect'
 import { CollectionMenuView, DeleteItemDialogView } from '@/features/collection'
 import { OpenApiDialog } from '@/features/docs'
 import { NotificationStackView } from '@/features/notifications'
+import { ReferenceEditView } from '@/features/request'
 import {
   BranchDialogView,
   CommitDialogView,
@@ -19,6 +20,7 @@ import { WorkspaceMainView } from '@/features/workspace/views/workspace-main.vie
 import { WorkspaceSidebarView } from '@/features/workspace/views/workspace-sidebar.view'
 import { WorkspaceTopbarView, WorkspaceUpdateDialogView } from '@/features/workspace/views/workspace-topbar.view'
 import { styleWithVariables } from '@/shared/components/css-variables'
+import { ReferenceNamesContext, VariableReferenceContext } from '@/shared/components/variable-reference-context'
 import { AppShell, IconRail, type IconRailItem } from '@/shared/ui'
 
 export type WorkspaceViewProps = ReturnType<typeof useWorkspaceViewModel>
@@ -87,73 +89,76 @@ export function WorkspaceView(props: WorkspaceViewProps): ReactElement {
   ]
 
   return (
-    <>
-      <AppShell
-        shellRef={props.appShellRef}
-        style={styleWithVariables({ '--app-sidebar-width': `${props.collectionWidth}px` })}
-        sidebarOpen={props.sidebarOpen}
-        onSidebarClose={props.closeSidebar}
-        closeSidebarLabel={sidebar.label}
-        rail={<IconRail appName={props.chrome.wordmark} items={railItems} />}
-        topBar={
-          <WorkspaceTopbarView
-            chrome={props.chrome}
-            syncMenu={props.syncFooter}
-            picker={sidebar.picker}
-            environment={props.tabbar.environment}
-            sidebarToggle={{ label: sidebar.label, expanded: props.sidebarOpen, onToggle: props.toggleSidebar }}
-            auth={{
-              showTrigger: !props.user,
-              onBeginSignIn: props.beginBrowserSignIn,
-              openRequest: props.authOpenRequest,
-              initialError: props.authError,
-              onOpen: props.clearAuthError,
-            }}
-          />
-        }
-        sidebar={
-          <WorkspaceSidebarView
-            sidebar={sidebar}
-            collection={props.collection}
-            lastSendById={props.lastSendById}
-            environment={props.tabbar.environment}
-            resize={{
-              onPointerDown: props.startCollectionResize,
-              onPointerMove: props.moveCollectionResize,
-              onPointerUp: props.finishCollectionResize,
-              onKeyDown: props.handleCollectionResizeKeyDown,
-            }}
-          />
-        }
-      >
-        <WorkspaceMainView tabbar={props.tabbar} environmentTab={props.environmentTab} requestWorkbench={props.requestWorkbench} />
-      </AppShell>
+    <VariableReferenceContext value={props.requestReference}>
+      <ReferenceNamesContext value={props.referenceRequestName}>
+        <AppShell
+          shellRef={props.appShellRef}
+          style={styleWithVariables({ '--app-sidebar-width': `${props.collectionWidth}px` })}
+          sidebarOpen={props.sidebarOpen}
+          onSidebarClose={props.closeSidebar}
+          closeSidebarLabel={sidebar.label}
+          rail={<IconRail appName={props.chrome.wordmark} items={railItems} />}
+          topBar={
+            <WorkspaceTopbarView
+              chrome={props.chrome}
+              syncMenu={props.syncFooter}
+              picker={sidebar.picker}
+              environment={props.tabbar.environment}
+              sidebarToggle={{ label: sidebar.label, expanded: props.sidebarOpen, onToggle: props.toggleSidebar }}
+              auth={{
+                showTrigger: !props.user,
+                onBeginSignIn: props.beginBrowserSignIn,
+                openRequest: props.authOpenRequest,
+                initialError: props.authError,
+                onOpen: props.clearAuthError,
+              }}
+            />
+          }
+          sidebar={
+            <WorkspaceSidebarView
+              sidebar={sidebar}
+              collection={props.collection}
+              lastSendById={props.lastSendById}
+              environment={props.tabbar.environment}
+              resize={{
+                onPointerDown: props.startCollectionResize,
+                onPointerMove: props.moveCollectionResize,
+                onPointerUp: props.finishCollectionResize,
+                onKeyDown: props.handleCollectionResizeKeyDown,
+              }}
+            />
+          }
+        >
+          <WorkspaceMainView tabbar={props.tabbar} environmentTab={props.environmentTab} requestWorkbench={props.requestWorkbench} />
+        </AppShell>
 
-      <AiConnectView {...props.aiConnect} />
-      <WorkspaceUpdateDialogView dialog={props.chrome.dialog} />
-      <VariablesDialogView {...props.variablesDialog} />
-      <SaveConflictDialogView {...props.saveConflictDialog} />
-      <VariableQuickEditView {...props.variableQuickEdit} />
-      <OpenApiDialog
-        open={props.openApiDialogOpen}
-        onOpenChange={props.setOpenApiDialogOpen}
-        tree={props.tree}
-        workspaceName={sidebar.openApiWorkspaceName}
-        targetName={props.openApiTargetName}
-        readOnly={Boolean(props.isReadOnly)}
-        onImport={props.importTree}
-      />
+        <AiConnectView {...props.aiConnect} />
+        <WorkspaceUpdateDialogView dialog={props.chrome.dialog} />
+        <VariablesDialogView {...props.variablesDialog} />
+        <SaveConflictDialogView {...props.saveConflictDialog} />
+        <VariableQuickEditView {...props.variableQuickEdit} />
+        <ReferenceEditView {...props.referenceEdit} />
+        <OpenApiDialog
+          open={props.openApiDialogOpen}
+          onOpenChange={props.setOpenApiDialogOpen}
+          tree={props.tree}
+          workspaceName={sidebar.openApiWorkspaceName}
+          targetName={props.openApiTargetName}
+          readOnly={Boolean(props.isReadOnly)}
+          onImport={props.importTree}
+        />
 
-      {props.collection.menu && <CollectionMenuView {...props.collection.menu} />}
-      <CreateWorkspaceDialogView createWorkspace={props.team.createWorkspace} />
-      <BranchDialogView dialog={props.branches} />
-      <TeamDialogView team={props.team.team} />
-      <DiscardDialogView {...props.discardDialog} />
-      <DeleteItemDialogView deleteDialog={props.collection.deleteDialog} />
-      <CommitDialogView {...props.commitDialog} />
-      <MergeDialogView {...props.mergeDialog} />
-      <NotificationStackView {...props.notifications} />
-      <SyncToastView message={props.syncStatus} />
-    </>
+        {props.collection.menu && <CollectionMenuView {...props.collection.menu} />}
+        <CreateWorkspaceDialogView createWorkspace={props.team.createWorkspace} />
+        <BranchDialogView dialog={props.branches} />
+        <TeamDialogView team={props.team.team} />
+        <DiscardDialogView {...props.discardDialog} />
+        <DeleteItemDialogView deleteDialog={props.collection.deleteDialog} />
+        <CommitDialogView {...props.commitDialog} />
+        <MergeDialogView {...props.mergeDialog} />
+        <NotificationStackView {...props.notifications} />
+        <SyncToastView message={props.syncStatus} />
+      </ReferenceNamesContext>
+    </VariableReferenceContext>
   )
 }

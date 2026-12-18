@@ -273,5 +273,75 @@
     "assertBelow": "Passes when the value is below the maximum.",
     "assertAbove": "Passes when the value is above the minimum.",
     "assertHasKey": "Passes when the object has the key."
+  },
+  "referenceEdit": {
+    "dialog": {
+      "eyebrow": "Reference",
+      "title": "Add reference",
+      "description": "Read a value from a saved response or from this request. The value is filled in when the request is sent."
+    },
+    "fields": {
+      "source": "Read from",
+      "request": "Request",
+      "attribute": "Value",
+      "trigger": "When no saved response is there",
+      "maxAge": "Max age (seconds)",
+      "maxAgeHelp": "Between 1 and 86400. A saved response older than this is sent again.",
+      "suggestions": "Suggested paths",
+      "reference": "Reference",
+      "preview": "Value now",
+      "reveal": "Show value",
+      "hide": "Hide value",
+      "empty": "Pick a value to see it here."
+    },
+    "sources": {
+      "response": "Saved response",
+      "request": "This request"
+    },
+    "responseAttributes": {
+      "body": "Body (JSON path)",
+      "raw": "Raw body",
+      "header": "Header",
+      "url": "URL"
+    },
+    "requestAttributes": {
+      "name": "Name",
+      "folder": "Folder",
+      "url": "URL",
+      "query": "Query parameter",
+      "header": "Header"
+    },
+    "keys": {
+      "body": "JSON path, starts with $",
+      "header": "Name",
+      "query": "Name"
+    },
+    "triggers": {
+      "never": "Never: stop until the request is sent",
+      "noHistory": "No history: send it once if there is no saved response",
+      "expired": "When expired: send it if the saved response is older than max age"
+    },
+    "errors": {
+      "missingResponse": "This request has no saved response yet. Send it first.",
+      "missingRequest": "The request no longer exists.",
+      "missingPath": "This value is not in the saved response.",
+      "cycle": "The references point at each other in a loop.",
+      "tooDeep": "The references go too many requests deep.",
+      "sourceFailed": "The request this reference reads failed to send.",
+      "invalid": "The reference is not valid. Check the path or name."
+    },
+    "actions": {
+      "insert": "Insert",
+      "cancel": "Cancel",
+      "sendFirst": "Send {{name}} first"
+    },
+    "variable": {
+      "name": "Variable name",
+      "scope": "Save in",
+      "globalScope": "Global",
+      "save": "Save variable",
+      "reservedName": "Names that start with response. or request. are reserved for references.",
+      "secretExists": "A secret variable with this name exists. Its value is set in the app, so choose another name."
+    }
   }
 }

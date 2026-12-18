@@ -174,7 +174,7 @@ describe('useSendRequestViewModel scripts', () => {
       await result.current.send()
     })
 
-    expect(send.mock.calls[0][0].savedResponse).toEqual({ workspaceId: 'local-default', requestId: 'login' })
+    expect(send.mock.calls[0][0].savedResponse).toEqual({ workspaceId: 'local-default', requestId: 'login', environmentId: 'dev' })
   })
 
   it('does not ask to save a response when the workspace is unknown', async () => {
@@ -193,6 +193,7 @@ describe('useSendRequestViewModel scripts', () => {
       savedAt: '2026-11-10T10:00:00.000Z',
       status: 200,
       statusText: 'OK',
+      url: 'https://a.example.com/login',
       headers: {},
       body: '{"data":{"id":7}}',
       truncated: false,
@@ -208,7 +209,7 @@ describe('useSendRequestViewModel scripts', () => {
       await result.current.send()
     })
 
-    expect(read).toHaveBeenCalledWith('local-default', 'login')
+    expect(read).toHaveBeenCalledWith('local-default', 'dev', 'login')
     expect(send.mock.calls[0][0].url).toBe('https://a.example.com/users/7')
   })
 
@@ -230,5 +231,110 @@ describe('useSendRequestViewModel scripts', () => {
     await waitFor(() =>
       expect(result.current.response).toEqual({ kind: 'error', message: 'Request "login" has no saved response yet. Send it first.' }),
     )
+  })
+})
+
+const savedLogin = {
+  savedAt: '2026-11-10T10:00:00.000Z',
+  status: 200,
+  statusText: 'OK',
+  url: 'https://a.example.com/login',
+  headers: {},
+  body: '{"data":{"id":7}}',
+  truncated: false,
+}
+
+function contextWith(requests: RequestNode[], extra: Partial<ScriptContext> = {}): ScriptContext {
+  const byId = new Map(requests.map((request) => [request.id, request]))
+  return {
+    variables,
+    activeEnvironmentId: 'dev',
+    updateVariables: vi.fn(),
+    workspaceId: 'local-default',
+    lookup: { request: (id) => byId.get(id), folderName: () => '' },
+    ...extra,
+  }
+}
+
+describe('response references that send first', () => {
+  it('sends the referenced request first when its trigger is noHistory and it has no saved response yet', async () => {
+    const send = vi.spyOn(requestService, 'send').mockResolvedValue(okResponse)
+    vi.spyOn(savedResponseService, 'read').mockResolvedValueOnce(undefined).mockResolvedValue(savedLogin)
+    const login = makeRequest({ id: 'login', name: 'Login', url: 'https://a.example.com/login' })
+    const me = makeRequest({ id: 'me', url: 'https://a.example.com/users/{{response.login.body.$.data.id|trigger=noHistory}}' })
+    const { result } = renderSend(me, contextWith([login, me]))
+
+    await act(async () => {
+      await result.current.send()
+    })
+
+    expect(send.mock.calls.map((call) => call[0].url)).toEqual(['https://a.example.com/login', 'https://a.example.com/users/7'])
+    expect(result.current.blockedReference).toBeUndefined()
+  })
+
+  it('blocks the send and names the request when a reference with the default trigger has no saved response', async () => {
+    const send = vi.spyOn(requestService, 'send').mockResolvedValue(okResponse)
+    vi.spyOn(savedResponseService, 'read').mockResolvedValue(undefined)
+    const me = makeRequest({ id: 'me', url: 'https://a.example.com/{{response.login.body.$.data.id}}' })
+    const { result } = renderSend(me, contextWith([me]))
+
+    await act(async () => {
+      await result.current.send()
+    })
+
+    expect(send).not.toHaveBeenCalled()
+    await waitFor(() => expect(result.current.blockedReference).toEqual({ code: 'missing-response', requestId: 'login' }))
+  })
+
+  it('stops a cycle of requests that send each other first', async () => {
+    const send = vi.spyOn(requestService, 'send').mockResolvedValue(okResponse)
+    vi.spyOn(savedResponseService, 'read').mockResolvedValue(undefined)
+    const a = makeRequest({ id: 'a', name: 'A', url: 'https://a.example.com/{{response.b.raw|trigger=noHistory}}' })
+    const b = makeRequest({ id: 'b', name: 'B', url: 'https://a.example.com/{{response.a.raw|trigger=noHistory}}' })
+    const { result } = renderSend(a, contextWith([a, b]))
+
+    await act(async () => {
+      await result.current.send()
+    })
+
+    expect(send).not.toHaveBeenCalled()
+    await waitFor(() => expect(result.current.blockedReference?.code).toBe('source-failed'))
+  })
+
+  it('resolves a variable whose value is a reference, one level deep', async () => {
+    const send = vi.spyOn(requestService, 'send').mockResolvedValue(okResponse)
+    vi.spyOn(savedResponseService, 'read').mockResolvedValue(savedLogin)
+    const withToken: WorkspaceVariables = {
+      globals: [{ id: 'g1', name: 'userId', value: '{{response.login.body.$.data.id}}', secret: false }],
+      environments: [],
+    }
+    const me = makeRequest({ id: 'me', url: 'https://a.example.com/users/{{userId}}' })
+    const { result } = renderSend(me, contextWith([me], { variables: withToken, activeEnvironmentId: null }))
+
+    await act(async () => {
+      await result.current.send()
+    })
+
+    expect(send.mock.calls[0][0].url).toBe('https://a.example.com/users/7')
+  })
+})
+
+describe('script values with references', () => {
+  it('gives a pre-request script the value a reference resolves to from the saved response', async () => {
+    vi.spyOn(requestService, 'send').mockResolvedValue(okResponse)
+    vi.spyOn(savedResponseService, 'read').mockResolvedValue(savedLogin)
+    const runScript = vi.spyOn(requestService, 'runScript').mockResolvedValue(scriptRun())
+    const withRef: WorkspaceVariables = {
+      globals: [{ id: 'g1', name: 'userId', value: '{{response.login.body.$.data.id}}', secret: false }],
+      environments: [],
+    }
+    const me = makeRequest({ id: 'me', preScript: 'apidocs.log(1)', url: 'https://a.example.com/me' })
+    const { result } = renderSend(me, contextWith([me], { variables: withRef, activeEnvironmentId: null }))
+
+    await act(async () => {
+      await result.current.send()
+    })
+
+    expect(runScript.mock.calls[0][0].variables.globals).toEqual({ userId: '7' })
   })
 })
