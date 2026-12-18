@@ -150,6 +150,7 @@ export type LocalCommit = {
   variables?: WorkspaceVariables
   createdAt: string
   pushed: boolean
+  branchId?: string | null
 }
 
 export type ApiRequest = {

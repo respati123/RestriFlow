@@ -102,7 +102,7 @@
     "previous": "Commit terakhir",
     "workingTree": "Perubahan kamu",
     "selectToCompare": "Pilih item yang berubah untuk membandingkannya.",
-    "noContent": "Tidak ada perubahan isi. Item ini hanya dipindahkan dalam workspace.",
+    "noContent": "Hanya posisinya di dalam folder yang berubah.",
     "pushed": "Terkirim",
     "cloud": "Cloud",
     "local": "Lokal",
@@ -134,7 +134,8 @@
     "firstCommit": "Riwayat commit akan muncul di sini setelah commit pertama.",
     "loadFailed": "Riwayat cloud tidak dapat dimuat.",
     "detailFailed": "Commit yang dipilih tidak dapat dimuat.",
-    "signInDetail": "Masuk untuk memuat commit cloud ini."
+    "signInDetail": "Masuk untuk memuat commit cloud ini.",
+    "revertBranches": "Revert tidak tersedia untuk workspace yang sinkron per branch."
   },
   "discard": {
     "title": "Buang perubahan lokal?",
@@ -214,6 +215,37 @@
     "signIn": "Masuk untuk menyinkronkan workspace ini.",
     "viewerReadOnly": "Akses viewer tidak dapat mengirim perubahan.",
     "commitBeforePush": "Commit perubahan lokal sebelum mengirim.",
-    "commitFirst": "Commit perubahan dulu; Kirim akan mempublikasikan workspace lokal ini."
+    "commitFirst": "Commit perubahan dulu; Kirim akan mempublikasikan workspace lokal ini.",
+    "branches": "Branch"
+  },
+  "branches": {
+    "title": "Branch",
+    "description": "Branch di perangkat ini. Fetch membawa branch dari cloud ke sini. Pull memperbarui branch yang sedang diikuti.",
+    "notEnabled": "Branch belum diaktifkan untuk workspace ini.",
+    "pushFirst": "Push perubahan lokal dulu, lalu aktifkan branch.",
+    "enable": "Aktifkan branch",
+    "enableFailed": "Branch tidak bisa diaktifkan. main tidak ditemukan di cloud.",
+    "enabled": "Branch sudah aktif. Workspace ini sekarang main.",
+    "switch": "Pindah",
+    "pull": "Pull",
+    "fetch": "Fetch",
+    "fetched": "Branch sudah di-fetch ke perangkat ini.",
+    "newBranch": "Branch baru",
+    "newBranchName": "Nama branch",
+    "fromBranch": "Dari branch",
+    "create": "Buat branch",
+    "merge": "Gabungkan ke main",
+    "mergeSummary": "{{count}} item berubah di main.",
+    "mergeConflicts": "{{count}} konflik: perubahan yang lebih baru yang dipakai.",
+    "mergeConfirm": "Gabungkan",
+    "mergeCancel": "Batal",
+    "merged": "Digabungkan ke main.",
+    "switched": "Pindah ke branch. Perubahan yang belum di-commit ikut terbawa.",
+    "created": "Branch dibuat dan dipilih.",
+    "pulled": "Head branch sudah ditarik.",
+    "pushed": "{{count}} commit terkirim ke branch.",
+    "currentBranch": "Branch yang sedang diikuti",
+    "back": "Kembali",
+    "cloudOption": "{{name}} (cloud)"
   }
 }

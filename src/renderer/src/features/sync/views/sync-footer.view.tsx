@@ -32,35 +32,40 @@ export function SyncMenuView(props: SyncMenuViewModel): ReactElement {
     )
   }
   return (
-    <DropdownMenu
-      open={props.open}
-      onOpenChange={(open) => {
-        if (open !== props.open) props.toggle()
-      }}
-    >
-      <DropdownMenuTrigger asChild>
-        <TopBarSync aria-label={props.summary} disabled={props.trigger.disabled} data-testid="sync-footer-trigger">
-          {props.summary}
-        </TopBarSync>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" aria-label={props.menuLabel}>
-        <DropdownMenuLabel>{props.title}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {props.localItems.map((item) => (
-          <MenuItem key={item.key} item={item} />
-        ))}
-        <DropdownMenuSeparator />
-        {props.cloudItems.map((item) => (
-          <MenuItem key={item.key} item={item} />
-        ))}
-        {props.pushDisabledReason && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>{props.pushDisabledReason}</DropdownMenuLabel>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <TopBarSync data-testid="sync-footer-branch" disabled={props.branch.disabled} onClick={props.branch.onOpen}>
+        ⑂ {props.branch.label}
+      </TopBarSync>
+      <DropdownMenu
+        open={props.open}
+        onOpenChange={(open) => {
+          if (open !== props.open) props.toggle()
+        }}
+      >
+        <DropdownMenuTrigger asChild>
+          <TopBarSync aria-label={props.summary} disabled={props.trigger.disabled} data-testid="sync-footer-trigger">
+            {props.summary}
+          </TopBarSync>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" aria-label={props.menuLabel}>
+          <DropdownMenuLabel>{props.title}</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {props.localItems.map((item) => (
+            <MenuItem key={item.key} item={item} />
+          ))}
+          <DropdownMenuSeparator />
+          {props.cloudItems.map((item) => (
+            <MenuItem key={item.key} item={item} />
+          ))}
+          {props.pushDisabledReason && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{props.pushDisabledReason}</DropdownMenuLabel>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   )
 }
 

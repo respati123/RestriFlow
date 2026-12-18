@@ -102,7 +102,7 @@
     "previous": "Last commit",
     "workingTree": "Your changes",
     "selectToCompare": "Select a changed item to compare it.",
-    "noContent": "No content changes. This item moved within the workspace.",
+    "noContent": "Only its position in the folder changed.",
     "pushed": "Pushed",
     "cloud": "Cloud",
     "local": "Local",
@@ -134,7 +134,8 @@
     "firstCommit": "Commit history will appear here after your first commit.",
     "loadFailed": "Could not load cloud history.",
     "detailFailed": "Could not load the selected commit.",
-    "signInDetail": "Sign in to load this cloud commit."
+    "signInDetail": "Sign in to load this cloud commit.",
+    "revertBranches": "Revert is not available for a workspace that syncs by branch."
   },
   "discard": {
     "title": "Discard local changes?",
@@ -214,6 +215,37 @@
     "signIn": "Sign in to sync this workspace.",
     "viewerReadOnly": "Viewer access cannot push changes.",
     "commitBeforePush": "Commit local changes before pushing.",
-    "commitFirst": "Commit changes first; Push will publish this local workspace."
+    "commitFirst": "Commit changes first; Push will publish this local workspace.",
+    "branches": "Branches"
+  },
+  "branches": {
+    "title": "Branches",
+    "description": "Branches on this device. Fetch brings a cloud branch here. Pull updates the branch you are on.",
+    "notEnabled": "Branches are not turned on for this workspace yet.",
+    "pushFirst": "Push your local changes first, then turn branches on.",
+    "enable": "Turn on branches",
+    "enableFailed": "Could not turn on branches. main was not found on the cloud.",
+    "enabled": "Branches are on. This workspace is main.",
+    "switch": "Switch",
+    "pull": "Pull",
+    "fetch": "Fetch",
+    "fetched": "Branch fetched to this device.",
+    "newBranch": "New branch",
+    "newBranchName": "Branch name",
+    "fromBranch": "From branch",
+    "create": "Create branch",
+    "merge": "Merge into main",
+    "mergeSummary": "{{count}} item(s) change on main.",
+    "mergeConflicts": "{{count}} conflict(s): the newer change is kept.",
+    "mergeConfirm": "Merge",
+    "mergeCancel": "Cancel",
+    "merged": "Merged into main.",
+    "switched": "Switched to the branch. Your uncommitted edits came with you.",
+    "created": "Branch created and checked out.",
+    "pulled": "Pulled the branch head.",
+    "pushed": "{{count}} commit(s) pushed to the branch.",
+    "currentBranch": "Branch you are on",
+    "back": "Back",
+    "cloudOption": "{{name}} (cloud)"
   }
 }
