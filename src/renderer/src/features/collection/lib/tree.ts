@@ -146,23 +146,14 @@ export function containsId(node: ApiNode, id: string): boolean {
 }
 
 export function insertNode(nodes: ApiNode[], item: ApiNode, targetId: string | null): ApiNode[] {
-  if (!targetId) return [...nodes, item]
-  const target = findNode(nodes, targetId)
-  if (!target) return [...nodes, item]
-  if (isFolder(target)) {
-    return nodes.map((node) =>
-      isFolder(node) && node.id === targetId
-        ? { ...node, children: [...node.children, item] }
-        : isFolder(node)
-          ? { ...node, children: insertNode(node.children, item, targetId) }
-          : node,
-    )
-  }
-  return nodes.flatMap((node) => {
-    if (node.id === targetId) return [item, node]
-    if (isFolder(node)) return [{ ...node, children: insertNode(node.children, item, targetId) }]
-    return [node]
-  })
+  if (!targetId || !findNode(nodes, targetId)) return [...nodes, item]
+  // The target is looked up once above: a recursive lookup would append the item to every folder that does not hold the target.
+  const place = (items: ApiNode[]): ApiNode[] =>
+    items.flatMap((node) => {
+      if (node.id === targetId) return isFolder(node) ? [{ ...node, children: [...node.children, item] }] : [item, node]
+      return [isFolder(node) ? { ...node, children: place(node.children) } : node]
+    })
+  return place(nodes)
 }
 
 export function appendToFolder(folder: FolderNode, targetId: string, item: ApiNode): FolderNode {
