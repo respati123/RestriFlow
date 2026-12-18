@@ -207,8 +207,8 @@ body.is-resizing-collection { cursor: col-resize; user-select: none; }
 .invite-accept-form label { color: var(--secondary-foreground); font-size: 13px; font-weight: 600; }
 .dialog__content.changes-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0; width: min(1240px, calc(100vw - 32px)); height: min(820px, calc(100vh - 40px)); max-height: calc(100vh - 40px); padding: 0; overflow: hidden; }
 .dialog__content.changes-dialog textarea { min-height: 72px; resize: none; }
-/* The dialog content is z-index 51; the library menu is 50, so it opens behind the dialog. */
-.select__content.sync-branch-select-content { z-index: 60; }
+/* The dialog content is z-index 51; the library select menu is 50, so every select inside a dialog opened behind it. */
+body .select__content { z-index: 60; }
 .sync-toast { position: fixed; right: 20px; bottom: 20px; z-index: 40; max-width: min(420px, calc(100vw - 40px)); border: 1px solid var(--border); border-radius: 9px; padding: 8px 16px; color: var(--foreground); background: var(--card); box-shadow: 0 8px 24px rgb(15 23 42 / 0.12); font-size: 12px; }
 .merge-dialog { width: min(560px, calc(100vw - 32px)); }
 .merge-conflicts { max-height: min(48vh, 420px); display: grid; gap: 16px; margin: 16px 0; overflow-y: auto; }
