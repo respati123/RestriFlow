@@ -133,9 +133,7 @@ export function ResponseView({
             className="ml-auto flex items-center gap-3 whitespace-nowrap pl-3 font-mono text-[12px] text-secondary-foreground"
             data-testid={RESPONSE_TEST_IDS.status}
           >
-            <Badge shape="chip" variant={meta.isErrorStatus ? 'destructive' : 'success'}>
-              {meta.statusText}
-            </Badge>
+            <span className={meta.isErrorStatus ? 'text-destructive' : 'text-ok'}>{meta.statusText}</span>
             <span>{meta.durationText}</span>
             <span>{sizeText}</span>
           </div>
