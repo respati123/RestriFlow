@@ -14,6 +14,7 @@ export const savedResponseSchema: z.ZodType<SavedResponseSnapshot> = z.object({
   savedAt: z.string(),
   status: z.number(),
   statusText: z.string(),
+  url: z.string(),
   headers: z.record(z.string(), z.string()),
   body: z.string(),
   truncated: z.boolean(),

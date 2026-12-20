@@ -1,7 +1,9 @@
-import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
 import type { ResponseState } from '@/features/response/models/response.model'
 import { useResponseViewModel } from '@/features/response/viewmodels/use-response.viewmodel'
+import { type ReferenceRequest, VariableReferenceContext } from '@/shared/components/variable-reference-context'
 
 const success: ResponseState = {
   kind: 'success',
@@ -61,5 +63,59 @@ describe('useResponseViewModel', () => {
     const { result } = renderHook(() => useResponseViewModel({ response: success }))
     act(() => result.current.onTabChange('nope'))
     expect(result.current.tab).toBe('body')
+  })
+
+  it('opens the reference editor on the response of its request, and copies the reference the editor returns', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const requestReference = vi.fn<ReferenceRequest>()
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(VariableReferenceContext, { value: requestReference }, children)
+    const { result } = renderHook(() => useResponseViewModel({ response: success, requestId: 'login' }), { wrapper })
+
+    expect(result.current.copyRef.disabled).toBe(false)
+    act(() => result.current.copyRef.onClick())
+    expect(requestReference).toHaveBeenCalledTimes(1)
+    const [request] = requestReference.mock.calls[0]
+    expect(request.requestId).toBe('login')
+
+    request.insert?.('response.login.body.$.data.id')
+    expect(writeText).toHaveBeenCalledWith('{{response.login.body.$.data.id}}')
+  })
+
+  it('cannot copy a reference without a request or outside a reference editor', () => {
+    const { result } = renderHook(() => useResponseViewModel({ response: success }))
+    expect(result.current.copyRef.disabled).toBe(true)
+  })
+
+  it('opens the reference editor to save the response as a variable', () => {
+    const requestReference = vi.fn<ReferenceRequest>()
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(VariableReferenceContext, { value: requestReference }, children)
+    const { result } = renderHook(() => useResponseViewModel({ response: success, requestId: 'login' }), { wrapper })
+
+    act(() => result.current.saveVariable.onClick())
+    expect(requestReference).toHaveBeenCalledWith({ requestId: 'login', saveVariable: true })
+  })
+
+  it('reports whether the reference reached the clipboard', async () => {
+    const requestReference = vi.fn<ReferenceRequest>()
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(VariableReferenceContext, { value: requestReference }, children)
+    const { result } = renderHook(() => useResponseViewModel({ response: success, requestId: 'login' }), { wrapper })
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn(() => Promise.reject(new Error('denied'))) },
+      configurable: true,
+    })
+    act(() => result.current.copyRef.onClick())
+    act(() => requestReference.mock.calls[0][0].insert?.('response.login.raw'))
+    await waitFor(() => expect(result.current.referenceStatus).not.toBe(''))
+    const failed = result.current.referenceStatus
+
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => Promise.resolve()) }, configurable: true })
+    act(() => result.current.copyRef.onClick())
+    act(() => requestReference.mock.calls[1][0].insert?.('response.login.raw'))
+    await waitFor(() => expect(result.current.referenceStatus).not.toBe(failed))
   })
 })

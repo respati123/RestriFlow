@@ -4,6 +4,9 @@
     "title": "Respons",
     "duration": "{{ms}} md"
   },
+  "source": {
+    "from": "Dari {{name}}"
+  },
   "empty": {
     "title": "Belum ada respons",
     "description": "Kirim request untuk melihat status, header, waktu, dan body."
@@ -29,7 +32,11 @@
     "copied": "Tersalin",
     "saveExample": "Simpan sebagai contoh",
     "languageJson": "JSON",
-    "languageText": "Teks"
+    "languageText": "Teks",
+    "copyRef": "Salin sebagai ref…",
+    "saveVariable": "Simpan ke variable…",
+    "referenceCopied": "Referensi disalin.",
+    "referenceCopyFailed": "Clipboard tidak tersedia. Salin referensinya lagi."
   },
   "headers": {
     "empty": "Server tidak mengembalikan header."

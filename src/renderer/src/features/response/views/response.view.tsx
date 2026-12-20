@@ -26,8 +26,18 @@ function EmptyLine({ testId, children }: { testId: string; children: string }): 
   )
 }
 
+// Says which request a response belongs to, when it is not the one that is open.
+function SourceNote({ text, className = 'ml-3 truncate' }: { text: string; className?: string }): ReactElement {
+  return (
+    <p className={`${className} text-[12px] text-secondary-foreground`} data-testid={RESPONSE_TEST_IDS.source}>
+      {text}
+    </p>
+  )
+}
+
 export function ResponseView({
   kind,
+  sourceNote,
   isBusy,
   errorMessage,
   hasScripts,
@@ -38,6 +48,9 @@ export function ResponseView({
   bodyText,
   bodyLanguage,
   bodyLanguageLabel,
+  referenceStatus,
+  copyRef,
+  saveVariable,
   copy,
   saveExample,
   headerRows,
@@ -54,6 +67,7 @@ export function ResponseView({
       <Pane aria-live="polite" aria-busy={isBusy} data-testid={RESPONSE_TEST_IDS.container}>
         <PaneHead>
           <h2 className="text-[13px] font-bold">{t(RESPONSE_TEXT.heading.title)}</h2>
+          {sourceNote && <SourceNote text={sourceNote} />}
         </PaneHead>
         <PaneBody>
           {kind === 'empty' && (
@@ -119,14 +133,13 @@ export function ResponseView({
             className="ml-auto flex items-center gap-3 whitespace-nowrap pl-3 font-mono text-[12px] text-secondary-foreground"
             data-testid={RESPONSE_TEST_IDS.status}
           >
-            <Badge shape="chip" variant={meta.isErrorStatus ? 'destructive' : 'success'}>
-              {meta.statusText}
-            </Badge>
+            <span className={meta.isErrorStatus ? 'text-destructive' : 'text-ok'}>{meta.statusText}</span>
             <span>{meta.durationText}</span>
             <span>{sizeText}</span>
           </div>
         )}
       </PaneHead>
+      {sourceNote && <SourceNote text={sourceNote} className="flex-none border-b border-border px-4 py-1.5" />}
       {kind === 'error' && (
         <div className="flex-none border-b border-border px-4 py-3" data-testid={RESPONSE_TEST_IDS.error}>
           <p className="text-[13px] font-semibold text-destructive">{t(RESPONSE_TEXT.error.title)}</p>
@@ -140,6 +153,9 @@ export function ResponseView({
               <CodeView text={bodyText} language={bodyLanguage} testId={RESPONSE_TEST_IDS.body} />
               <PaneBar>
                 <span className="min-w-0 flex-1">{bodyLanguageLabel}</span>
+                <span role="status" className="text-sm text-muted-foreground">
+                  {referenceStatus}
+                </span>
                 <Button
                   variant="link"
                   data-testid={RESPONSE_TEST_IDS.saveExample}
@@ -147,6 +163,17 @@ export function ResponseView({
                   onClick={saveExample.onClick}
                 >
                   {saveExample.label}
+                </Button>
+                <Button variant="link" data-testid={RESPONSE_TEST_IDS.copyRef} disabled={copyRef.disabled} onClick={copyRef.onClick}>
+                  {copyRef.label}
+                </Button>
+                <Button
+                  variant="link"
+                  data-testid={RESPONSE_TEST_IDS.saveVariable}
+                  disabled={saveVariable.disabled}
+                  onClick={saveVariable.onClick}
+                >
+                  {saveVariable.label}
                 </Button>
                 <Button variant="link" data-testid={RESPONSE_TEST_IDS.copy} onClick={copy.onClick}>
                   {copy.label}

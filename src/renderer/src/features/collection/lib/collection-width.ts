@@ -1,5 +1,7 @@
 export const collectionWidthStorageKey = 'api-docs-collection-width'
 
+export const defaultCollectionWidth = 248
+
 export const minCollectionWidth = 220
 
 export const maxCollectionWidth = 520
@@ -15,8 +17,8 @@ export function clampCollectionWidth(width: number): number {
 export function readCollectionWidth(): number {
   try {
     const stored = Number(localStorage.getItem(collectionWidthStorageKey))
-    return clampCollectionWidth(Number.isFinite(stored) && stored > 0 ? stored : 280)
+    return clampCollectionWidth(Number.isFinite(stored) && stored > 0 ? stored : defaultCollectionWidth)
   } catch {
-    return 280
+    return defaultCollectionWidth
   }
 }

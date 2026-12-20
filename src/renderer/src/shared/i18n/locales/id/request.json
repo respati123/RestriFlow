@@ -269,5 +269,75 @@
     "assertBelow": "Lolos jika nilai di bawah maksimum.",
     "assertAbove": "Lolos jika nilai di atas minimum.",
     "assertHasKey": "Lolos jika objek memiliki key tersebut."
+  },
+  "referenceEdit": {
+    "dialog": {
+      "eyebrow": "Referensi",
+      "title": "Tambah referensi",
+      "description": "Ambil nilai dari response tersimpan atau dari request ini. Nilainya diisi saat request dikirim."
+    },
+    "fields": {
+      "source": "Ambil dari",
+      "request": "Request",
+      "attribute": "Nilai",
+      "trigger": "Saat belum ada response tersimpan",
+      "maxAge": "Umur maksimum (detik)",
+      "maxAgeHelp": "Antara 1 dan 86400. Response tersimpan yang lebih tua dari ini dikirim ulang.",
+      "suggestions": "Path yang disarankan",
+      "reference": "Referensi",
+      "preview": "Nilai sekarang",
+      "reveal": "Tampilkan nilai",
+      "hide": "Sembunyikan nilai",
+      "empty": "Pilih nilai untuk melihatnya di sini."
+    },
+    "sources": {
+      "response": "Response tersimpan",
+      "request": "Request ini"
+    },
+    "responseAttributes": {
+      "body": "Body (path JSON)",
+      "raw": "Body mentah",
+      "header": "Header",
+      "url": "URL"
+    },
+    "requestAttributes": {
+      "name": "Nama",
+      "folder": "Folder",
+      "url": "URL",
+      "query": "Parameter query",
+      "header": "Header"
+    },
+    "keys": {
+      "body": "Path JSON, diawali $",
+      "header": "Nama",
+      "query": "Nama"
+    },
+    "triggers": {
+      "never": "Never: tunggu sampai request dikirim",
+      "noHistory": "No history: kirim sekali jika belum ada response tersimpan",
+      "expired": "When expired: kirim jika response tersimpan lebih tua dari umur maksimum"
+    },
+    "errors": {
+      "missingResponse": "Request ini belum punya response tersimpan. Kirim dulu.",
+      "missingRequest": "Request ini sudah tidak ada.",
+      "missingPath": "Nilai ini tidak ada di response tersimpan.",
+      "cycle": "Referensi saling menunjuk dalam satu lingkaran.",
+      "tooDeep": "Referensi menembus terlalu banyak request.",
+      "sourceFailed": "Request yang dibaca referensi ini gagal dikirim.",
+      "invalid": "Referensi tidak valid. Periksa path atau nama."
+    },
+    "actions": {
+      "insert": "Sisipkan",
+      "cancel": "Batal",
+      "sendFirst": "Kirim {{name}} dulu"
+    },
+    "variable": {
+      "name": "Nama variable",
+      "scope": "Simpan di",
+      "globalScope": "Global",
+      "save": "Simpan variable",
+      "reservedName": "Nama yang diawali response. atau request. dipakai untuk referensi.",
+      "secretExists": "Variabel secret dengan nama ini sudah ada. Nilainya diisi di app, jadi pilih nama lain."
+    }
   }
 }

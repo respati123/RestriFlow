@@ -30,5 +30,10 @@
   },
   "suggestions": {
     "variables": "Saran variabel environment"
+  },
+  "references": {
+    "saved": "Referensi response tersimpan",
+    "broken": "Belum ada response tersimpan untuk request ini. Kirim request-nya dulu.",
+    "add": "Tambah referensi…"
   }
 }

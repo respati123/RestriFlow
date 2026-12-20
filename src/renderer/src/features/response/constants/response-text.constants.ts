@@ -7,6 +7,7 @@ export const RESPONSE_TEXT = {
     title: 'heading.title',
     duration: 'heading.duration',
   },
+  source: { from: 'source.from' },
   empty: {
     title: 'empty.title',
     description: 'empty.description',
@@ -31,6 +32,10 @@ export const RESPONSE_TEXT = {
     copy: 'body.copy',
     copied: 'body.copied',
     saveExample: 'body.saveExample',
+    copyRef: 'body.copyRef',
+    referenceCopied: 'body.referenceCopied',
+    referenceCopyFailed: 'body.referenceCopyFailed',
+    saveVariable: 'body.saveVariable',
     languageJson: 'body.languageJson',
     languageText: 'body.languageText',
   },

@@ -207,8 +207,8 @@ body.is-resizing-collection { cursor: col-resize; user-select: none; }
 .invite-accept-form label { color: var(--secondary-foreground); font-size: 13px; font-weight: 600; }
 .dialog__content.changes-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0; width: min(1240px, calc(100vw - 32px)); height: min(820px, calc(100vh - 40px)); max-height: calc(100vh - 40px); padding: 0; overflow: hidden; }
 .dialog__content.changes-dialog textarea { min-height: 72px; resize: none; }
-/* The dialog content is z-index 51; the library menu is 50, so it opens behind the dialog. */
-.select__content.sync-branch-select-content { z-index: 60; }
+/* The dialog content is z-index 51; the library select menu is 50, so every select inside a dialog opened behind it. */
+body .select__content { z-index: 60; }
 .sync-toast { position: fixed; right: 20px; bottom: 20px; z-index: 40; max-width: min(420px, calc(100vw - 40px)); border: 1px solid var(--border); border-radius: 9px; padding: 8px 16px; color: var(--foreground); background: var(--card); box-shadow: 0 8px 24px rgb(15 23 42 / 0.12); font-size: 12px; }
 .merge-dialog { width: min(560px, calc(100vw - 32px)); }
 .merge-conflicts { max-height: min(48vh, 420px); display: grid; gap: 16px; margin: 16px 0; overflow-y: auto; }
@@ -299,3 +299,48 @@ body.is-resizing-collection { cursor: col-resize; user-select: none; }
 .select__trigger.body-field-type { width: 82px; min-width: 0; }
 .body-file-control { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .body-file-control > span { overflow: hidden; color: var(--muted-foreground); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Compact density (DESIGN.md). The UI library is no longer maintained separately, so its sizes are set here.
+   These rules come after the library's style.css and have the same specificity, so they win by order. */
+:root {
+  --radius: 0.4375rem;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 11px;
+}
+.app-shell { grid-template-columns: 52px var(--app-sidebar-width, clamp(220px, 22vw, 248px)) minmax(0, 1fr); font-size: 12px; }
+.request-row, .environment-row, .side-panel__filter-input, .tab-strip-item__select { font-size: 12px; }
+.request-row, .environment-row, .side-panel__filter-input { height: 28px; }
+.folder-row { height: 26px; }
+.input, .select__trigger, .top-bar__toggle, .top-bar__picker, .top-bar__sync { height: 28px; }
+.dropdown-menu__item, .select__item, .pane__bar { min-height: 28px; }
+.btn--md, .btn--icon { height: 28px; }
+.btn--icon { width: 28px; }
+.btn--primary.btn--md { height: 32px; font-size: 12px; }
+.top-bar__avatar { width: 28px; height: 28px; }
+@media (width <= 760px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .app-shell__rail { width: 52px; }
+  .app-shell__sidebar { inset: 0 auto 0 52px; transform: translate(calc(-100% - 52px)); }
+}
+
+/* Compact components (DESIGN.md): tab strip, section tabs, response code, collection tree. */
+.tab-strip { height: 34px; }
+.tab-strip-item { max-width: 180px; padding-inline: 10px 2px; border-right: 0; }
+.tab-strip-item--active { border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.tab-strip-item--active::after { content: none; }
+/* Hidden with opacity, not visibility or display, so the close button stays reachable by keyboard and keeps its space. */
+.tab-strip-item:not(.tab-strip-item--active) .tab-strip-item__close:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.tabs__list { gap: 0; }
+.tabs__trigger { height: 30px; font-size: 12px; }
+.tabs__trigger[data-state='active']::after { height: 3px; }
+.badge--count { background: none; padding: 0; }
+.code-view__text { font-size: 11px; line-height: 18px; }
+.code-gutter { font-size: 11px; line-height: 18px; }
+.request-row { height: 26px; }
+.request-row-wrap > .request-row { padding-left: calc(10px + var(--tree-depth, 0) * 12px); }
+.folder-row-wrap > .folder-row { padding-left: calc(6px + var(--tree-depth, 0) * 12px); }
+.tree-children { margin-left: 10px; }
+.method-tag { width: 28px; }
+.folder-row__icon { display: none; }

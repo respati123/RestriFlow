@@ -50,7 +50,7 @@ typography:
     letterSpacing: 0.08em
   body-md:
     fontFamily: Poppins
-    fontSize: 13px
+    fontSize: 12px
     fontWeight: '400'
     lineHeight: 20px
   label-md:
@@ -79,10 +79,10 @@ typography:
     fontWeight: '500'
     lineHeight: 14px
 rounded:
-  xs: 6px
-  sm: 8px
-  md: 12px
-  lg: 16px
+  xs: 4px
+  sm: 6px
+  md: 8px
+  lg: 11px
   pill: 50px
 spacing:
   xs: 4px
@@ -129,7 +129,7 @@ Four levels, darkest to lightest. Each panel uses one level, and controls sit on
 - **variable** (`#5865f266`): the highlight behind `{{variableName}}` in URLs and bodies.
 - **send** (`#35ed7e`) with **on-send** (`#000000`): the Send button only. Do not use it for any other action.
 - **link** (`#4cc9ff`): inline links and text actions such as Format, Copy, and Save as example.
-- **accent** (`#ec48bd`, magenta): a small marker only. It colors the icon of a folder that contains the active request and marks tabs that have body content. It is never used for large areas.
+- **accent** (`#ec48bd`, magenta): a small marker only. It marks tabs that have body content. It is never used for large areas.
 
 ### Status
 - **ok** (`#7ee2a8`) with **ok-soft**: successful responses, valid JSON, active environment.
@@ -158,8 +158,8 @@ Use the scale in the front matter. Panel titles use `label-caps` (uppercase, let
 
 ### Structure
 The window has four fixed regions, from left to right:
-1. **Icon rail** (64px): logo, Collections, Environments, History, API Reference, Sync, and AI Connect.
-2. **Side panel** (280px): the panel named by the rail, with its own header and filter.
+1. **Icon rail** (52px): logo, Collections, Environments, History, API Reference, Sync, and AI Connect.
+2. **Side panel** (248px by default, resizable between 220px and 520px): the panel named by the rail, with its own header and filter.
 3. **Main work area**: the top bar, the tab strip, then the active tab. A request tab shows a request bar and a split pane. An environment tab shows a form.
 4. **Response** is the right half of the split pane. The split is adjustable between 25% and 75%, and resets to 50% on double-click.
 
@@ -167,18 +167,18 @@ Designed for 1920×1080. The app does not scroll the whole window. Only the list
 
 ### Spacing
 - Base unit is 4px, and most spacing uses 8, 12, or 16px.
-- Panel padding is 16px. Rows are 32px tall, and 40px tall in lists that show two lines.
-- Controls are 32px tall, and the URL field and Send button are 38px.
+- Panel padding is 16px. Rows are 28px tall, and 40px tall in lists that show two lines.
+- Controls are 28px tall, and the URL field and Send button are 38px.
 
 ### Narrow windows
 - Below 1100px, the request and response stack vertically.
 - Below 760px, the side panel becomes a drawer that opens from the rail, and the rail is hidden until the menu button is pressed.
 
 ## Shapes
-- **6px** (`xs`): input fields, chips, small text buttons.
-- **8px** (`sm`): popup menu items.
-- **12px** (`md`): pickers, rows, tree items, the URL field, and the panels inside a split.
-- **16px** (`lg`): dialogs and the workspace logo.
+- **4px** (`xs`): input fields, chips, small text buttons.
+- **6px** (`sm`): popup menu items.
+- **8px** (`md`): pickers, rows, tree items, the URL field, and the panels inside a split.
+- **11px** (`lg`): dialogs and the workspace logo.
 - **50px** (`pill`): counts, badges, and status chips.
 
 Circular shapes are used only for avatars and status dots.
@@ -189,31 +189,31 @@ No drop shadows inside the app. Use the surface levels to separate regions. Popu
 ## Components
 
 ### Buttons
-- **Primary**: Blurple background, white text, 34px tall, 14px horizontal padding. Used for dialog confirmation and Set active.
+- **Primary**: Blurple background, white text, 32px tall, 14px horizontal padding. Used for dialog confirmation and Set active.
 - **Send**: green background, black text, 38px tall, with the shortcut shown. The only green control.
-- **Secondary**: transparent with a `line-strong` border, `fg-secondary` text, 30px tall, 10px horizontal padding. Used for Add parameter, Add variable, Duplicate, and secondary dialog actions.
+- **Secondary**: transparent with a `line-strong` border, `fg-secondary` text, 28px tall, 10px horizontal padding. Used for Add parameter, Add variable, Duplicate, and secondary dialog actions.
 - **Destructive**: transparent with a `line-strong` border and `error` text. Used for Delete.
 - **Text button**: `link` color, no border. Used for Format, Copy, and Save as example.
-- **Icon button**: 30px square, `fg-muted` icon, `hover` background on hover.
+- **Icon button**: 28px square, `fg-muted` icon, `hover` background on hover.
 
 ### Tabs
-- **Tab strip** (request and environment tabs): 40px tall, `chrome` background. The active tab uses `canvas` as its background and has a 2px Blurple underline. Each tab shows the method label, the name, and a close button. A tab with unsaved changes shows a warn dot.
-- **Section tabs** (Params, Body, Auth, and so on): 42px tall. Counts use a `raised` pill. A dot marks a section that has content.
+- **Tab strip** (request and environment tabs): 34px tall, `chrome` background, tabs up to 180px wide with no divider between them. The active tab uses `canvas` as its background, a `line` border on three sides, and `md` radius on its top corners. Each tab shows the method label, the name, and a close button. The close button is visible only on the active tab, keeps its space on the others so widths do not shift, and stays reachable by keyboard. A tab with unsaved changes shows a warn dot.
+- **Section tabs** (Params, Body, Auth, and so on; also the response tabs): 30px tall, 12px text, no gap between tabs, and a 3px Blurple underline on the active one. Counts are plain numbers without a pill. A dot marks a section that has content.
 
 ### Fields
-- **Input**: `chrome` background, `line` border, `xs` radius, 32px tall, `code-md` for values and `body-md` for labels.
+- **Input**: `chrome` background, `line` border, `xs` radius, 28px tall, `code-md` for values and `body-md` for labels.
 - **Focus**: Blurple border.
 - **URL field**: `chrome` background, `line-strong` border, `md` radius, 38px tall. Variables are highlighted with `variable`.
 - **Method picker**: `raised` background, `md` radius, method name in its method color.
 
 ### Lists and trees
-- **Folder row**: 30px, `fg-secondary` text, a chevron, a folder icon, and a count pill.
-- **Request row**: 32px, method label on the left, name, and a status dot on the right.
+- **Folder row**: 26px, `fg-secondary` text, a chevron, the name, and a count pill. There is no folder icon.
+- **Request row**: 26px, a 28px method column on the left, name, and a status dot on the right. Each tree level indents by 12px.
 - **Selected row**: `primary-soft` background, Blurple border, `md` radius, and `fg` text in semibold.
-- **Environment row**: 32px, with an `Active` label in `ok` on the active environment.
+- **Environment row**: 28px, with an `Active` label in `ok` on the active environment.
 
 ### Code and JSON
-- The editor has a line-number gutter in `fg-muted` and syntax colors. Keys use `primary-text`, strings use `ok`, numbers use `warn`, and booleans and null use `method-patch`.
+- The editor is 11px with an 18px line height, has a line-number gutter in `fg-muted`, and uses syntax colors. Keys use `primary-text`, strings use `ok`, numbers use `warn`, and booleans and null use `method-patch`.
 - A status line under the editor reports validity, such as `Valid JSON, 345 B`, in `ok` or `error`.
 
 ### Tables (headers, cookies, parameters)
@@ -225,7 +225,7 @@ No drop shadows inside the app. Use the surface levels to separate regions. Popu
 
 ### Dialogs and menus
 - **Dialog**: `raised` background, `lg` radius, 20px padding, a title in `headline-lg`, and actions right-aligned.
-- **Menu**: `pressed` background, `sm` radius, items 32px tall. The focused item uses a Blurple background with white text.
+- **Menu**: `pressed` background, `sm` radius, items 28px tall. The focused item uses a Blurple background with white text.
 
 ### Status states
 - **Empty**: a centered title in `headline-md` and one line of `fg-muted` text that explains the next step.
@@ -236,7 +236,7 @@ No drop shadows inside the app. Use the surface levels to separate regions. Popu
 
 ### Do
 - Keep the four surface levels in order. Each control sits one level above its panel.
-- Show status with a color and a word together, such as `201 Created` in `ok`.
+- Show status with a color and a word together, such as `201 Created` in `ok`. In the response header the status is colored text, not a chip.
 - Use `variable` highlighting wherever a `{{name}}` appears.
 - Keep each method in its own color everywhere it appears.
 - Use Poppins for text and Fira Code for data, without exception.

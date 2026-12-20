@@ -30,5 +30,10 @@
   },
   "suggestions": {
     "variables": "Environment variable suggestions"
+  },
+  "references": {
+    "saved": "Saved response reference",
+    "broken": "No saved response for this request yet. Send the request first.",
+    "add": "Add reference…"
   }
 }
