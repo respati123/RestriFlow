@@ -358,7 +358,7 @@ describe('script values with references', () => {
     await act(async () => {
       await result.current.send()
     })
-    expect(status()).toBe(200)
+    await waitFor(() => expect(status()).toBe(200))
     expect(result.current.source).toEqual({ requestId: 'login', name: 'Login', isCurrent: true })
 
     rerender({ id: 'health' })
@@ -368,7 +368,7 @@ describe('script values with references', () => {
     await act(async () => {
       await result.current.send()
     })
-    expect(status()).toBe(500)
+    await waitFor(() => expect(status()).toBe(500))
     rerender({ id: 'login' })
     expect(status()).toBe(500)
     expect(result.current.source).toEqual({ requestId: 'health', name: 'Health Check', isCurrent: false })
@@ -391,7 +391,7 @@ describe('script values with references', () => {
     await act(async () => {
       await result.current.send()
     })
-    expect(result.current.response.kind).toBe('success')
+    await waitFor(() => expect(result.current.response.kind).toBe('success'))
     rerender({ workspaceId: 'b' })
     expect(result.current.response.kind).toBe('empty')
   })
