@@ -128,8 +128,17 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     stageChanges([change], staged)
   }
 
+  // A pull rewrites the unpushed commits. One written meanwhile would stay on the old head, so a commit waits for it.
   async function saveCommit(event: FormEvent) {
     event.preventDefault()
+    const ran = await lock(async () => {
+      await commitStaged()
+      return true
+    })
+    if (!ran) report('info', tSync(SYNC_TEXT.commit.busy))
+  }
+
+  async function commitStaged() {
     if (!activeWorkspace || !commitMessage.trim()) return
     const previousTree = committedTree
     if (!stagedChanges.length) {
@@ -354,16 +363,22 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
       return
     }
     await lock(async () => {
+      const now = latest()
+      if (!now) return
       const outcome = await resolvePendingMerge({
         pending: pendingMerge,
         choices: mergeChoices,
-        workspace: latest()?.workspace ?? activeWorkspace,
+        workspace: now.workspace,
+        tree: now.tree,
+        variables: now.variables,
+        listCommits: (workspaceId) => workspaceStorageService.listCommits(workspaceId),
         activeEnvironmentId,
         translate: (key) => tSync(SYNC_TEXT.pull[key]),
         save: saveRebased,
       })
       if (outcome.kind === 'incomplete') return
       if (outcome.kind === 'refused') {
+        setPendingMerge(null)
         report('error', outcome.message)
         return
       }

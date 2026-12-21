@@ -61,6 +61,7 @@
     "accepted": "Invite accepted. Workspace added."
   },
   "commit": {
+    "busy": "A sync is still running. Commit again when it finishes.",
     "stageFirst": "Stage at least one change before committing.",
     "nothingStaged": "There are no staged changes to commit.",
     "saved": "Commit saved locally.",
@@ -175,6 +176,7 @@
     "updated": "Updated to the latest version from {{actor}}."
   },
   "pull": {
+    "changed": "The workspace changed since it was compared, so nothing was saved. Pull again.",
     "saveRefused": "The workspace changed outside the app, so the cloud changes were not applied. Choose which version to keep, then pull again.",
     "pulling": "Pulling cloud changes…",
     "upToDate": "Workspace is up to date.",

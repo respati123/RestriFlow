@@ -61,6 +61,7 @@
     "accepted": "Undangan diterima. Workspace ditambahkan."
   },
   "commit": {
+    "busy": "Sinkronisasi masih berjalan. Commit lagi setelah selesai.",
     "stageFirst": "Stage minimal satu perubahan sebelum commit.",
     "nothingStaged": "Tidak ada perubahan yang di-stage untuk di-commit.",
     "saved": "Commit disimpan di perangkat.",
@@ -175,6 +176,7 @@
     "updated": "Diperbarui ke versi terbaru dari {{actor}}."
   },
   "pull": {
+    "changed": "Workspace berubah sejak dibandingkan, jadi tidak ada yang disimpan. Pull lagi.",
     "saveRefused": "Workspace berubah di luar app, jadi perubahan dari cloud belum diterapkan. Pilih versi yang mau dipertahankan, lalu pull lagi.",
     "pulling": "Mengambil perubahan dari cloud…",
     "upToDate": "Workspace sudah yang terbaru.",

@@ -61,6 +61,7 @@ export const SYNC_TEXT = {
     accepted: 'team.accepted',
   },
   commit: {
+    busy: 'commit.busy',
     stageFirst: 'commit.stageFirst',
     nothingStaged: 'commit.nothingStaged',
     saved: 'commit.saved',
@@ -210,6 +211,7 @@ export const SYNC_TEXT = {
     failed: 'pull.failed',
     pulled: 'pull.pulled',
     resolved: 'pull.resolved',
+    changed: 'pull.changed',
   },
   footer: {
     closeMenu: 'footer.closeMenu',

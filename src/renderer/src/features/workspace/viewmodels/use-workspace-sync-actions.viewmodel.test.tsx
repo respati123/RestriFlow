@@ -26,7 +26,7 @@ const onScreen = (id: string): Latest => ({
   activeEnvironmentId: null,
 })
 
-function setup() {
+function setup(overrides: Partial<Parameters<typeof useWorkspaceSyncActionsViewModel>[0]> = {}) {
   const screen = { current: onScreen('w1') }
   const answer = { headCommitId: 'h2', tree: [request('a'), request('teammate')], variables: undefined, usesBranches: false }
   const pull = vi.spyOn(syncService, 'pull').mockResolvedValue(answer)
@@ -73,6 +73,7 @@ function setup() {
       latest: () => screen.current,
       lock: (action) => action(),
       takePendingSave: vi.fn(),
+      ...overrides,
     }),
   )
   return { hook, screen, pull, saveWorkspace, ...setters }
@@ -101,5 +102,20 @@ describe('useWorkspaceSyncActionsViewModel pullWorkspace', () => {
 
     expect(saveWorkspace).not.toHaveBeenCalled()
     expect(setTree).not.toHaveBeenCalled()
+  })
+})
+
+describe('useWorkspaceSyncActionsViewModel saveCommit', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('writes no commit while a sync is running', async () => {
+    const saveCommit = vi.spyOn(workspaceStorageService, 'saveCommit')
+    const report = vi.fn()
+    const { hook } = setup({ commitMessage: 'mine', lock: async () => undefined, report })
+
+    await act(() => hook.result.current.saveCommit(new SubmitEvent('submit') as never))
+
+    expect(saveCommit).not.toHaveBeenCalled()
+    expect(report).toHaveBeenCalledWith('info', expect.any(String))
   })
 })
