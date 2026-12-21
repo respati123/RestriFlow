@@ -201,7 +201,7 @@ export const SYNC_TEXT = {
     unnamed: 'live.unnamed',
     pushed: 'live.pushed',
     pushedWithMessage: 'live.pushedWithMessage',
-    updated: 'live.updated',
+    branchBehind: 'live.branchBehind',
   },
   pull: {
     saveRefused: 'pull.saveRefused',
@@ -225,6 +225,7 @@ export const SYNC_TEXT = {
     commit: 'footer.commit',
     pull: 'footer.pull',
     updatesAvailable: 'footer.updatesAvailable',
+    toPull: 'footer.toPull',
     push: 'footer.push',
     pushCount: 'footer.pushCount',
     pendingToPush: 'footer.pendingToPush',

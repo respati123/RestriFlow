@@ -163,7 +163,7 @@
     "pushing": "Mengirim commit…",
     "publishing": "Mempublikasikan workspace dan mengirim commit…",
     "pushed": "Commit berhasil dikirim ke cloud.",
-    "conflictOnCloud": "Versi cloud sudah berubah. Mengambil perubahan untuk digabung…",
+    "conflictOnCloud": "Cloud punya perubahan baru. Tarik dulu, lalu kirim lagi.",
     "conflictPublished": "Workspace sudah dipublikasikan, tetapi versi cloud-nya berubah. Tarik perubahan sebelum mengirim lagi.",
     "failed": "Commit tidak dapat dikirim."
   },
@@ -173,7 +173,8 @@
     "unnamed": "Anggota tim",
     "pushed": "{{actor}} push {{commits}}. Tarik untuk mendapat pembaruan.",
     "pushedWithMessage": "{{actor}} push {{commits}}: “{{message}}”. Tarik untuk mendapat pembaruan.",
-    "updated": "Diperbarui ke versi terbaru dari {{actor}}."
+    "branchBehind_one": "{{count}} commit di branch {{branch}} belum ditarik.",
+    "branchBehind_other": "{{count}} commit di branch {{branch}} belum ditarik."
   },
   "pull": {
     "changed": "Workspace berubah sejak dibandingkan, jadi tidak ada yang disimpan. Pull lagi.",
@@ -197,6 +198,8 @@
     "commit": "Commit",
     "pull": "Tarik",
     "updatesAvailable": "Pembaruan tersedia",
+    "toPull_one": "{{count}} commit untuk ditarik",
+    "toPull_other": "{{count}} commit untuk ditarik",
     "push": "Kirim",
     "pushCount_one": "{{count}} commit",
     "pushCount_other": "{{count}} commit",

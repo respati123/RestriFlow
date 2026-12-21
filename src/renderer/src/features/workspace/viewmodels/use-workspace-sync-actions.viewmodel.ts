@@ -205,8 +205,7 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
   }
 
   // Brings cloud changes in. The workflow decides what happens; this applies the outcome to the workspace's state.
-  // quiet: a pull the app started by itself reports only its failures.
-  async function pullNow({ quiet = false } = {}): Promise<PullOutcome | undefined> {
+  async function pullNow(): Promise<PullOutcome | undefined> {
     const started = latest()
     const cloudId = started?.workspace.cloudId
     if (!sessionToken || !started || !cloudId) return undefined
@@ -236,12 +235,12 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
       setPendingMerge(outcome.pending)
     }
     if (outcome.kind === 'failed') report('error', outcome.message)
-    else if (quiet || outcome.kind === 'conflicts') setSyncStatus(outcome.message)
+    else if (outcome.kind === 'conflicts') setSyncStatus(outcome.message)
     else report(outcome.kind === 'applied' ? 'success' : 'info', outcome.message)
     return outcome
   }
 
-  const pullWorkspace = (options?: { quiet?: boolean }) => lock(() => pullNow(options))
+  const pullWorkspace = () => lock(pullNow)
 
   // Makes a new cloud head with the content of an earlier commit, then pulls it in. Refused while this copy has changes the cloud does not have.
   async function revertNow(commitId: string) {
@@ -336,12 +335,9 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
       report('success', outcome.message)
       return
     }
+    // A refused push never pulls by itself: the user is told why, and presses Pull.
     if (outcome.kind === 'conflict' && outcome.workspaceAlreadyOnCloud) {
-      setSyncStatus(outcome.message)
-      if (latest()?.workspace.id !== activeWorkspace.id) return
-      const pulled = await pullNow()
-      // Nothing to pull means the server refused for another reason, which its own message names.
-      if (pulled?.kind === 'upToDate') report('error', outcome.reason)
+      report('error', outcome.reason)
       return
     }
     report('error', outcome.message)

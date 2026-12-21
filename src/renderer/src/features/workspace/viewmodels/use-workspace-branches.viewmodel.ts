@@ -83,7 +83,8 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   const enabled = openBranches.length > 0
   const isOwner = workspace?.role === 'owner'
   const originValue = newFrom || (main?.id ?? '')
-  const activeName = openBranches.find((branch) => branch.id === activeId)?.name ?? null
+  const active = openBranches.find((branch) => branch.id === activeId)
+  const activeName = active?.name ?? null
   const unpushed = workspace
     ? hasUnpushedChanges({
         localHeadId: workspace.localHeadId ?? null,
@@ -392,5 +393,5 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
       : null,
   }
 
-  return { openBranches: openDialog, pullBranches, pushBranches, dialog, activeName }
+  return { openBranches: openDialog, pullBranches, pushBranches, dialog, activeName, activeHeadId: active?.headCommitId ?? null }
 }

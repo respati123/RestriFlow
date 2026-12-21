@@ -1,6 +1,7 @@
 {
   "dismiss": "Tutup",
-  "teamUpdate": "Update dari tim kamu",
+  "teamUpdateIn": "Update dari tim kamu di {{name}}",
+  "openWorkspace": "Buka workspace",
   "updateAvailable": "Update v{{version}} tersedia",
   "updateAvailableBody": "Unduh sekarang. Aplikasi akan restart setelah update siap.",
   "updateDownload": "Unduh",

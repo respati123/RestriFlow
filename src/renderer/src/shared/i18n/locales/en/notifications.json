@@ -1,6 +1,7 @@
 {
   "dismiss": "Dismiss",
-  "teamUpdate": "Update from your team",
+  "teamUpdateIn": "Update from your team in {{name}}",
+  "openWorkspace": "Open workspace",
   "updateAvailable": "Update v{{version}} is available",
   "updateAvailableBody": "Download it now. The app restarts once the update is ready.",
   "updateDownload": "Download",
