@@ -114,3 +114,15 @@ describe('merge order', () => {
     expect(merged.tree.map((node) => node.id)).toEqual(['b', 'c', 'a', 'new'])
   })
 })
+
+describe('folders moved into each other', () => {
+  const folder = (id: string, children: ApiNode[] = []): ApiNode => ({ id, kind: 'folder', name: id, children })
+
+  it('keeps both folders and their content, where this device has them', () => {
+    const base = [folder('a', [request('one')]), folder('b', [request('two')])]
+    const mine = [folder('b', [request('two'), folder('a', [request('one')])])]
+    const theirs = [folder('a', [request('one'), folder('b', [request('two')])])]
+
+    expect(mergeTreeSnapshots(base, mine, theirs).tree).toEqual(mine)
+  })
+})
