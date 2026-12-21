@@ -10,6 +10,7 @@ export function AppDialog({
   description,
   className,
   testId,
+  onEscapeKeyDown,
   children,
 }: {
   open: boolean
@@ -19,11 +20,13 @@ export function AppDialog({
   description?: ReactNode
   className?: string
   testId: string
+  // Lets a dialog keep Escape for something open inside it, such as a list, before it closes itself.
+  onEscapeKeyDown?: (event: KeyboardEvent) => void
   children: ReactNode
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={className} data-testid={testId}>
+      <DialogContent className={className} data-testid={testId} onEscapeKeyDown={onEscapeKeyDown}>
         <DialogHeader>
           {eyebrow}
           <DialogTitle>{title}</DialogTitle>

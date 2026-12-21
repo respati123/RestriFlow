@@ -123,7 +123,11 @@ export const REQUEST_TEST_IDS = {
   referenceEdit: {
     dialog: 'request-reference-edit-dialog',
     source: 'request-reference-edit-source-select',
-    request: 'request-reference-edit-request-select',
+    request: 'request-reference-edit-request-button',
+    requestPanel: 'request-reference-edit-request-panel',
+    requestSearch: 'request-reference-edit-request-search-input',
+    requestClear: 'request-reference-edit-request-clear-button',
+    requestOption: 'request-reference-edit-request-option',
     attribute: 'request-reference-edit-attribute-select',
     key: 'request-reference-edit-key-input',
     suggestion: 'request-reference-edit-suggestion',

@@ -294,6 +294,17 @@
       "hide": "Hide value",
       "empty": "Pick a value to see it here."
     },
+    "picker": {
+      "choose": "Choose a request",
+      "search": "Search requests",
+      "clear": "Clear search",
+      "total": "{{total}} requests",
+      "count": "{{shown}} of {{total}}",
+      "noMatch": "No request matches \"{{query}}\".",
+      "noRequests": "There is no other request to read from.",
+      "more": "Showing the first {{limit}}. Keep typing to narrow the list.",
+      "root": "Top level"
+    },
     "sources": {
       "response": "Saved response",
       "request": "This request"

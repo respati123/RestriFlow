@@ -134,3 +134,34 @@ export function requestOptions(tree: ApiNode[], excludeId: string): RequestOptio
   walk(tree, '')
   return options
 }
+
+// The picker lists at most this many requests, so a very large workspace does not render hundreds of rows.
+export const REQUEST_PICKER_LIMIT = 100
+
+type Searchable = { name: string; method: string; folder: string }
+
+// Every word of the query must appear in "folder method name". A match in the name ranks first, and tree order breaks ties.
+export function filterRequestOptions<T extends Searchable>(options: T[], query: string): T[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return options
+  const ranked: { option: T; rank: number }[] = []
+  for (const option of options) {
+    const name = option.name.toLowerCase()
+    if (!words.every((word) => `${option.folder} ${option.method} ${name}`.toLowerCase().includes(word))) continue
+    const inName = words.every((word) => name.includes(word))
+    ranked.push({ option, rank: inName ? (name.startsWith(words[0] ?? '') ? 0 : 1) : 2 })
+  }
+  return ranked.sort((a, b) => a.rank - b.rank).map((item) => item.option)
+}
+
+// Splits text into plain and matching pieces, so the picker can highlight the words of the query.
+export function matchSegments(text: string, query: string): { text: string; match: boolean }[] {
+  const words = query.split(/\s+/).filter(Boolean)
+  if (words.length === 0) return [{ text, match: false }]
+  const pattern = new RegExp(`(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
+  // A capture group puts the matches at the odd positions.
+  return text
+    .split(pattern)
+    .map((part, index) => ({ text: part, match: index % 2 === 1 }))
+    .filter((segment) => segment.text !== '')
+}

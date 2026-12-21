@@ -14,6 +14,17 @@ export const REFERENCE_EDIT_TEXT = {
     hide: 'referenceEdit.fields.hide',
     empty: 'referenceEdit.fields.empty',
   },
+  picker: {
+    choose: 'referenceEdit.picker.choose',
+    search: 'referenceEdit.picker.search',
+    clear: 'referenceEdit.picker.clear',
+    total: 'referenceEdit.picker.total',
+    count: 'referenceEdit.picker.count',
+    noMatch: 'referenceEdit.picker.noMatch',
+    noRequests: 'referenceEdit.picker.noRequests',
+    more: 'referenceEdit.picker.more',
+    root: 'referenceEdit.picker.root',
+  },
   sources: { response: 'referenceEdit.sources.response', request: 'referenceEdit.sources.request' },
   responseAttributes: {
     body: 'referenceEdit.responseAttributes.body',

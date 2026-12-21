@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { RequestPicker } from '@/features/request/components/request-picker'
 import { REFERENCE_EDIT_TEXT } from '@/features/request/constants/reference-edit-text.constants'
 import { REQUEST_TEST_IDS } from '@/features/request/constants/request-test-ids.constants'
 import type { ReferenceEditViewProps } from '@/features/request/viewmodels/use-reference-edit.viewmodel'
@@ -16,6 +17,7 @@ export function ReferenceEditView(props: ReferenceEditViewProps) {
       onOpenChange={props.onOpenChange}
       className="variable-quick-dialog"
       testId={ids.dialog}
+      onEscapeKeyDown={props.onEscapeKeyDown}
       eyebrow={<span className="variable-editor-eyebrow">{t(REFERENCE_EDIT_TEXT.dialog.eyebrow)}</span>}
       title={t(REFERENCE_EDIT_TEXT.dialog.title)}
       description={t(REFERENCE_EDIT_TEXT.dialog.description)}
@@ -47,18 +49,14 @@ export function ReferenceEditView(props: ReferenceEditViewProps) {
         {props.showRequest && (
           <div className="variable-quick-label">
             <Label htmlFor="reference-edit-request">{t(REFERENCE_EDIT_TEXT.fields.request)}</Label>
-            <Select value={props.requestId} onValueChange={props.onRequestChange}>
-              <SelectTrigger id="reference-edit-request" data-testid={ids.request}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {props.requestOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <RequestPicker
+              id="reference-edit-request"
+              options={props.requestOptions}
+              value={props.requestId}
+              open={props.requestPickerOpen}
+              onOpenChange={props.onRequestPickerOpenChange}
+              onChange={props.onRequestChange}
+            />
           </div>
         )}
 
