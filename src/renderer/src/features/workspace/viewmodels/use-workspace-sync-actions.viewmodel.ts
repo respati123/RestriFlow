@@ -66,6 +66,8 @@ export type SyncActionsInput = {
   pushBranches: () => Promise<void>
   // What is on screen now, read after a request has answered.
   latest: () => Latest | null
+  // The record of any workspace, open or not, as the list holds it now.
+  recordOf: (workspaceId: string) => LocalWorkspace | undefined
   lock: <T>(action: () => Promise<T>) => Promise<T | undefined>
   takePendingSave: () => unknown
 }
@@ -107,6 +109,7 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     pullBranches,
     pushBranches,
     latest,
+    recordOf,
     lock,
     takePendingSave,
   } = input
@@ -291,6 +294,19 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     setStagedVariables(null)
   }
 
+  // A workspace as it is now: the screen while it is open, else its record, which holds what was typed before the user left it.
+  function workspaceNow(pushed: LocalWorkspace): LocalWorkspace {
+    const now = latest()
+    if (now?.workspace.id !== pushed.id) return recordOf(pushed.id) ?? pushed
+    return { ...now.workspace, tree: now.tree, variables: now.variables, activeEnvironmentId: now.activeEnvironmentId }
+  }
+
+  // A push changes where the copy stands, never its content, so only that is written into the list.
+  function applyPushedState({ id, cloudId, role, baseTree, baseVariables, baseCommitId, localHeadId }: LocalWorkspace) {
+    const stands = { cloudId, role, baseTree, baseVariables, baseCommitId, localHeadId }
+    setLocalWorkspaces((current) => current.map((item) => (item.id === id ? { ...item, ...stands } : item)))
+  }
+
   // Sends local commits. The workflow decides what happens; this applies the outcome to the workspace's state.
   async function pushNow() {
     if (!sessionToken || !activeWorkspace) return
@@ -303,8 +319,7 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
       token: sessionToken,
       role: activeWorkspace.role,
       workspace: activeWorkspace,
-      tree,
-      variables: workspaceVariables,
+      current: () => workspaceNow(activeWorkspace),
       translate: (key) => tSync(SYNC_TEXT.push[key]),
       listCommits: (workspaceId) => workspaceStorageService.listCommits(workspaceId),
       saveWorkspace: (workspace) => workspaceStorageService.saveWorkspace(workspace),
@@ -318,7 +333,7 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     }
     if ('published' in outcome && outcome.published) {
       const { workspace, cloud, rebased } = outcome.published
-      setLocalWorkspaces((current) => current.map((item) => (item.id === workspace.id ? workspace : item)))
+      applyPushedState(workspace)
       setCloudWorkspaces((current) => [...current.filter((item) => item.id !== cloud.id), cloudSummary(cloud)])
       const rebasedById = new Map(rebased.map((item) => [item.id, item]))
       setLocalCommits((current) => current.map((item) => rebasedById.get(item.id) ?? item))
@@ -326,7 +341,7 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     if (outcome.kind === 'pushed') {
       const pushedById = new Map(outcome.pushed.map((item) => [item.id, item]))
       setLocalCommits((current) => current.map((item) => pushedById.get(item.id) ?? item))
-      setLocalWorkspaces((current) => current.map((item) => (item.id === outcome.workspace.id ? outcome.workspace : item)))
+      applyPushedState(outcome.workspace)
       setCloudWorkspaces((current) =>
         current.map((item) =>
           item.id === outcome.workspace.cloudId ? { ...item, headCommitId: outcome.workspace.baseCommitId ?? item.headCommitId } : item,

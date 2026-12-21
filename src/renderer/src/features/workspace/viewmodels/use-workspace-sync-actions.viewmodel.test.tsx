@@ -71,6 +71,7 @@ function setup(overrides: Partial<Parameters<typeof useWorkspaceSyncActionsViewM
       pullBranches: vi.fn(async () => undefined),
       pushBranches: vi.fn(async () => undefined),
       latest: () => screen.current,
+      recordOf: () => undefined,
       lock: (action) => action(),
       takePendingSave: vi.fn(),
       ...overrides,
@@ -102,6 +103,46 @@ describe('useWorkspaceSyncActionsViewModel pullWorkspace', () => {
 
     expect(saveWorkspace).not.toHaveBeenCalled()
     expect(setTree).not.toHaveBeenCalled()
+  })
+})
+
+describe('useWorkspaceSyncActionsViewModel pushWorkspace', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const commit: LocalCommit = { id: 'c1', parentIds: ['h1'], message: 'mine', tree: [request('a')], createdAt: '2026-01-01', pushed: false }
+
+  it('keeps what was typed after Push when the user moved to another workspace before the cloud answered', async () => {
+    const edited: LocalWorkspace = { ...workspace('w1'), tree: [request('a'), request('typed-during-push')] }
+    const { hook, screen, saveWorkspace, setLocalWorkspaces } = setup({ recordOf: () => edited })
+    vi.spyOn(workspaceStorageService, 'listCommits').mockResolvedValue([commit])
+    vi.spyOn(workspaceStorageService, 'saveCommit').mockResolvedValue(undefined)
+    vi.spyOn(syncService, 'push').mockImplementation(async () => {
+      screen.current = onScreen('w2')
+      return 'h2'
+    })
+
+    await act(() => hook.result.current.pushWorkspace())
+
+    const saved = saveWorkspace.mock.calls.at(-1)?.[0]
+    expect(saved).toMatchObject({ id: 'w1', baseCommitId: 'h2', localHeadId: 'h2' })
+    expect(saved?.tree.map((node) => node.id)).toEqual(['a', 'typed-during-push'])
+    // The list on screen only learns where the copy stands; its content stays.
+    const update = setLocalWorkspaces.mock.calls.at(-1)?.[0]
+    expect(update([edited])[0]).toMatchObject({ tree: edited.tree, baseCommitId: 'h2', localHeadId: 'h2' })
+  })
+
+  it('saves what is on screen when the user stayed and kept typing', async () => {
+    const { hook, screen, saveWorkspace } = setup({ recordOf: () => workspace('w1') })
+    vi.spyOn(workspaceStorageService, 'listCommits').mockResolvedValue([commit])
+    vi.spyOn(workspaceStorageService, 'saveCommit').mockResolvedValue(undefined)
+    vi.spyOn(syncService, 'push').mockImplementation(async () => {
+      screen.current = { ...onScreen('w1'), tree: [request('a'), request('typed-during-push')] }
+      return 'h2'
+    })
+
+    await act(() => hook.result.current.pushWorkspace())
+
+    expect(saveWorkspace.mock.calls.at(-1)?.[0].tree.map((node) => node.id)).toEqual(['a', 'typed-during-push'])
   })
 })
 
