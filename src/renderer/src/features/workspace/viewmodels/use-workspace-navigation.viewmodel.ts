@@ -98,8 +98,8 @@ export function useWorkspaceNavigationViewModel(input: NavigationInput) {
     setExpandedFolders(new Set(nextTree.filter(isFolder).map((folder) => folder.id)))
   }
 
-  function persistActiveWorkspace(patch: Partial<LocalWorkspace>) {
-    if (!activeWorkspace) return
+  function persistActiveWorkspace(patch: Partial<LocalWorkspace>): Promise<boolean> {
+    if (!activeWorkspace) return Promise.resolve(false)
     const updated = {
       ...activeWorkspace,
       ...patch,
@@ -108,7 +108,7 @@ export function useWorkspaceNavigationViewModel(input: NavigationInput) {
       activeEnvironmentId: Object.hasOwn(patch, 'activeEnvironmentId') ? patch.activeEnvironmentId : activeEnvironmentId,
     }
     setLocalWorkspaces((current) => current.map((item) => (item.id === updated.id ? updated : item)))
-    void workspaceStorageService.saveWorkspace(updated)
+    return workspaceStorageService.saveWorkspace(updated)
   }
 
   function updateWorkspaceVariables(next: WorkspaceVariables) {

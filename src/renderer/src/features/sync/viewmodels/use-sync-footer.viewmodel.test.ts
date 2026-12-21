@@ -14,6 +14,7 @@ function input(overrides: Partial<SyncFooterInput> = {}): SyncFooterInput {
     pendingPushCount: 0,
     cloudHeadCommitId: undefined,
     usesBranches: false,
+    busy: false,
     branchName: null,
     actions: { openHistory: vi.fn(), openBranches: vi.fn(), discard: vi.fn(), openCommit: vi.fn(), pull: vi.fn(), push: vi.fn() },
     ...overrides,

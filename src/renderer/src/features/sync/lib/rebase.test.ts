@@ -85,7 +85,12 @@ describe('rebaseLocalWork', () => {
     const upload = request('u', '/up', { bodyMode: 'file', bodyFileName: 'a.pdf' })
     const mine = request('u', '/up', { bodyMode: 'file', bodyFileName: 'a.pdf', bodyPath: '/home/a.pdf' })
 
-    const rebased = rebaseLocalWork({ work: work(snapshot(upload)), working: snapshot(mine), newBase: snapshot(upload, request('b')), newHeadId: 'h2' })
+    const rebased = rebaseLocalWork({
+      work: work(snapshot(upload)),
+      working: snapshot(mine),
+      newBase: snapshot(upload, request('b')),
+      newHeadId: 'h2',
+    })
 
     expect(rebased.working.tree[0]).toMatchObject({ bodyPath: '/home/a.pdf' })
   })

@@ -1,10 +1,13 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
+import { findNode } from '@/features/collection'
 import type { CloudWorkspace } from '@/features/sync'
 import {
   type Applied,
+  type BranchConflicts,
   type CloudWorkspaceRecord,
   cloudWorkspaceService,
+  type Latest,
   type PendingMergeState,
   type PullOutcome,
   pullWorkspaceChanges,
@@ -40,7 +43,7 @@ export type SyncActionsInput = {
   stagedChanges: WorkspaceChange[]
   commitMessage: string
   activeEnvironmentId: string | null
-  pendingMerge: PendingMergeState | null
+  pendingMerge: PendingMergeState | BranchConflicts | null
   mergeChoices: Record<string, 'local' | 'remote'>
   setStagedSnapshot: Dispatch<SetStateAction<ApiNode[] | null>>
   setStagedVariables: Dispatch<SetStateAction<WorkspaceVariables | null>>
@@ -55,12 +58,16 @@ export type SyncActionsInput = {
   setTree: Dispatch<SetStateAction<ApiNode[]>>
   setActiveEnvironmentId: Dispatch<SetStateAction<string | null>>
   setSelectedRequestId: Dispatch<SetStateAction<string>>
-  setPendingMerge: Dispatch<SetStateAction<PendingMergeState | null>>
+  setPendingMerge: Dispatch<SetStateAction<PendingMergeState | BranchConflicts | null>>
   setMergeChoices: Dispatch<SetStateAction<Record<string, 'local' | 'remote'>>>
   persistActiveWorkspace: (patch: Partial<LocalWorkspace>) => void
   // Branch-mode sync, for a workspace whose collections each follow a branch.
-  pullBranches: () => Promise<void>
+  pullBranches: (choices?: Record<string, 'local' | 'remote'>) => Promise<void>
   pushBranches: () => Promise<void>
+  // What is on screen now, read after a request has answered.
+  latest: () => Latest | null
+  lock: <T>(action: () => Promise<T>) => Promise<T | undefined>
+  takePendingSave: () => unknown
 }
 
 // Staging, committing, discarding, pulling, pushing, and merge resolution. Each action decides its outcome in a workflow, then applies it here.
@@ -99,6 +106,9 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     persistActiveWorkspace,
     pullBranches,
     pushBranches,
+    latest,
+    lock,
+    takePendingSave,
   } = input
   const { t: tSync } = useTranslation('sync')
   function stageChanges(changes: WorkspaceChange[], staged: boolean) {
@@ -176,41 +186,56 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     setSyncStatus(tSync(SYNC_TEXT.commit.discarded))
   }
 
+  // Writes what a pull or a merge decided. The workspace goes first: if a commit write fails, the next pull replays it.
+  async function saveRebased(workspace: LocalWorkspace, commits: LocalCommit[]): Promise<boolean> {
+    // A queued autosave still holds the old head, and would write it back over this one.
+    takePendingSave()
+    if (!(await workspaceStorageService.saveWorkspace(workspace))) return false
+    for (const commit of commits) await workspaceStorageService.saveCommit(workspace.id, commit)
+    return true
+  }
+
   // Brings cloud changes in. The workflow decides what happens; this applies the outcome to the workspace's state.
   // quiet: a pull the app started by itself reports only its failures.
-  async function pullWorkspace({ quiet = false } = {}): Promise<PullOutcome | undefined> {
-    if (!sessionToken || !activeWorkspace?.cloudId) return undefined
+  async function pullNow({ quiet = false } = {}): Promise<PullOutcome | undefined> {
+    const started = latest()
+    const cloudId = started?.workspace.cloudId
+    if (!sessionToken || !started || !cloudId) return undefined
     setSyncStatus(tSync(SYNC_TEXT.pull.pulling))
     const outcome = await pullWorkspaceChanges({
+      ...started,
       token: sessionToken,
-      workspace: activeWorkspace,
-      tree,
-      variables: workspaceVariables,
-      activeEnvironmentId,
       translate: (key) => tSync(SYNC_TEXT.pull[key]),
       pullCloud: (input) => syncService.pull(input),
+      findCloudCommit: (commitId) => syncService.findCommit({ token: sessionToken, cloudId, commitId }),
       listCommits: (workspaceId) => workspaceStorageService.listCommits(workspaceId),
-      saveWorkspace: (workspace) => workspaceStorageService.saveWorkspace(workspace),
-      saveCommit: (workspaceId, commit) => workspaceStorageService.saveCommit(workspaceId, commit),
+      save: saveRebased,
+      latest: () => {
+        const now = latest()
+        return now?.workspace.id === started.workspace.id ? now : null
+      },
     })
     // A workspace that syncs by branch pulls each collection's branch instead. The branch pull reports its own result.
     if (outcome.kind === 'branches') {
       await pullBranches()
       return undefined
     }
+    if (outcome.kind === 'stale') return outcome
     if (outcome.kind === 'applied') applyPulledState(outcome.applied)
     if (outcome.kind === 'conflicts') {
       setMergeChoices({})
       setPendingMerge(outcome.pending)
     }
-    if (outcome.kind === 'failed' || outcome.kind === 'blocked') report('error', outcome.message)
+    if (outcome.kind === 'failed') report('error', outcome.message)
     else if (quiet || outcome.kind === 'conflicts') setSyncStatus(outcome.message)
     else report(outcome.kind === 'applied' ? 'success' : 'info', outcome.message)
     return outcome
   }
 
+  const pullWorkspace = (options?: { quiet?: boolean }) => lock(() => pullNow(options))
+
   // Makes a new cloud head with the content of an earlier commit, then pulls it in. Refused while this copy has changes the cloud does not have.
-  async function revertToCommit(commitId: string) {
+  async function revertNow(commitId: string) {
     if (!sessionToken || !activeWorkspace?.cloudId) return
     if (activeWorkspace.usesBranches) {
       report('error', tSync(SYNC_TEXT.history.revertBranches))
@@ -235,22 +260,31 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
       report('error', error instanceof Error ? error.message : tSync(SYNC_TEXT.history.revertFailed))
       return
     }
-    const pulled = await pullWorkspace()
-    // A blocked, conflicted, or failed pull keeps its own message. Only a pull that applied the new head reports success.
+    const pulled = await pullNow()
+    // A conflicted or failed pull keeps its own message. Only a pull that applied the new head reports success.
     if (pulled && revertSucceeded(pulled.kind)) report('success', tSync(SYNC_TEXT.history.reverted))
   }
+
+  const revertToCommit = (commitId: string) => lock(() => revertNow(commitId))
 
   // Writes what a pull or a merge decided into the workspace's state. The storage writes already happened in the workflow.
   function applyPulledState(applied: Applied) {
     setLocalWorkspaces((current) => current.map((item) => (item.id === applied.workspace.id ? applied.workspace : item)))
+    if (latest()?.workspace.id !== applied.workspace.id) return
+    // shortcut: an edit typed while the save itself ran (milliseconds) is replaced. Lock the editor if that shows up.
     setTree(applied.tree)
     setWorkspaceVariables(applied.variables)
     setActiveEnvironmentId(applied.activeEnvironmentId)
-    setSelectedRequestId(applied.selectedRequestId)
+    setSelectedRequestId((current) => (findNode(applied.tree, current) ? current : applied.selectedRequestId))
+    const rewritten = new Map(applied.commits.map((commit) => [commit.id, commit]))
+    setLocalCommits((current) => current.map((item) => rewritten.get(item.id) ?? item))
+    // A staged snapshot is a whole tree from before the pull. Committing it would undo what was just pulled.
+    setStagedSnapshot(null)
+    setStagedVariables(null)
   }
 
   // Sends local commits. The workflow decides what happens; this applies the outcome to the workspace's state.
-  async function pushWorkspace() {
+  async function pushNow() {
     if (!sessionToken || !activeWorkspace) return
     if (activeWorkspace.usesBranches) {
       await pushBranches()
@@ -295,13 +329,16 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
     }
     if (outcome.kind === 'conflict' && outcome.workspaceAlreadyOnCloud) {
       setSyncStatus(outcome.message)
-      const pulled = await pullWorkspace()
+      if (latest()?.workspace.id !== activeWorkspace.id) return
+      const pulled = await pullNow()
       // Nothing to pull means the server refused for another reason, which its own message names.
       if (pulled?.kind === 'upToDate') report('error', outcome.reason)
       return
     }
     report('error', outcome.message)
   }
+
+  const pushWorkspace = () => lock(pushNow)
 
   // A cloud workspace list entry needs only the fields the sidebar reads.
   function cloudSummary(cloud: CloudWorkspaceRecord): CloudWorkspace {
@@ -310,23 +347,30 @@ export function useWorkspaceSyncActionsViewModel(input: SyncActionsInput) {
 
   async function applyMergeResolution() {
     if (!pendingMerge || !activeWorkspace) return
-    const outcome = await resolvePendingMerge({
-      pending: pendingMerge,
-      choices: mergeChoices,
-      workspace: activeWorkspace,
-      activeEnvironmentId,
-      translate: (key) => tSync(SYNC_TEXT.pull[key]),
-      saveWorkspace: (workspace) => workspaceStorageService.saveWorkspace(workspace),
-      saveCommit: (workspaceId, commit) => workspaceStorageService.saveCommit(workspaceId, commit),
-    })
-    if (outcome.kind === 'incomplete') return
-    if (outcome.kind === 'refused') {
-      report('error', outcome.message)
+    if ('branch' in pendingMerge) {
+      setPendingMerge(null)
+      // The branch may have moved since the question, so it is pulled again with the answers.
+      if (pendingMerge.workspaceId === activeWorkspace.id) await lock(() => pullBranches(mergeChoices))
       return
     }
-    applyPulledState(outcome.applied)
-    setPendingMerge(null)
-    report('success', outcome.message)
+    await lock(async () => {
+      const outcome = await resolvePendingMerge({
+        pending: pendingMerge,
+        choices: mergeChoices,
+        workspace: latest()?.workspace ?? activeWorkspace,
+        activeEnvironmentId,
+        translate: (key) => tSync(SYNC_TEXT.pull[key]),
+        save: saveRebased,
+      })
+      if (outcome.kind === 'incomplete') return
+      if (outcome.kind === 'refused') {
+        report('error', outcome.message)
+        return
+      }
+      applyPulledState(outcome.applied)
+      setPendingMerge(null)
+      report('success', outcome.message)
+    })
   }
 
   return { stageChanges, stageChange, saveCommit, discardLocalChanges, pullWorkspace, pushWorkspace, applyMergeResolution, revertToCommit }

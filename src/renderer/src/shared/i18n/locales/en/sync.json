@@ -178,12 +178,10 @@
     "saveRefused": "The workspace changed outside the app, so the cloud changes were not applied. Choose which version to keep, then pull again.",
     "pulling": "Pulling cloud changes…",
     "upToDate": "Workspace is up to date.",
-    "blocked": "Commit local changes before pulling cloud updates.",
     "conflicts": "Review the conflicting workspace items to finish pulling.",
     "failed": "Could not pull cloud changes.",
     "pulled": "Pulled the latest cloud version.",
-    "merged": "Remote updates merged. Push the merge commit to share it.",
-    "resolved": "Conflicts resolved. Push the merge commit to share it."
+    "resolved": "Conflicts resolved. Push to share your changes."
   },
   "footer": {
     "closeMenu": "Close sync menu",

@@ -23,6 +23,8 @@ export type SyncFooterInput = {
   pendingPushCount: number
   cloudHeadCommitId: string | null | undefined
   usesBranches: boolean
+  // A sync action is running, so Pull and Push wait for it.
+  busy: boolean
   // The branch the working copy follows. Shown next to the sync status, not in its menu.
   branchName: string | null
   actions: {
@@ -96,7 +98,7 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
       icon: '↓',
       label: t(SYNC_TEXT.footer.pull),
       detail: cloudUpdateAvailable ? t(SYNC_TEXT.footer.updatesAvailable) : null,
-      disabled: !input.signedIn || !cloud,
+      disabled: !input.signedIn || !cloud || input.busy,
       autoFocus: false,
       onSelect: choose(actions.pull),
     },
@@ -105,7 +107,7 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
       icon: '↑',
       label: t(SYNC_TEXT.footer.push),
       detail: pending > 0 ? t(SYNC_TEXT.footer.pushCount, { count: pending }) : null,
-      disabled: !input.signedIn || input.readOnly || !pending,
+      disabled: !input.signedIn || input.readOnly || !pending || input.busy,
       autoFocus: false,
       onSelect: choose(actions.push),
     },

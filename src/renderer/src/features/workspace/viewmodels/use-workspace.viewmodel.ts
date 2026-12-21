@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAiConnectViewModel } from '@/features/ai-connect'
 import {
@@ -14,8 +14,10 @@ import { NOTIFICATION_TEXT, teamUpdateDismissMs, useNotificationsViewModel } fro
 import { useReferenceEditViewModel } from '@/features/request'
 import { useSavedResponsesViewModel } from '@/features/response'
 import {
+  type BranchConflicts,
   type CloudWorkspace,
   changeStatusKey,
+  type Latest,
   type PendingMergeState,
   SYNC_TEXT,
   syncService,
@@ -38,6 +40,7 @@ import { workspaceStorageService } from '@/features/workspace/services/workspace
 import { useCloudRealtimeViewModel } from '@/features/workspace/viewmodels/use-cloud-realtime.viewmodel'
 import { useCollectionWidthViewModel } from '@/features/workspace/viewmodels/use-collection-width.viewmodel'
 import { useSendHistoryViewModel } from '@/features/workspace/viewmodels/use-send-history.viewmodel'
+import { useSyncLockViewModel } from '@/features/workspace/viewmodels/use-sync-lock.viewmodel'
 import { useWorkspaceBranchesViewModel } from '@/features/workspace/viewmodels/use-workspace-branches.viewmodel'
 import { useWorkspaceChangesViewModel } from '@/features/workspace/viewmodels/use-workspace-changes.viewmodel'
 import { useWorkspaceChromeViewModel } from '@/features/workspace/viewmodels/use-workspace-chrome.viewmodel'
@@ -155,7 +158,7 @@ export function useWorkspaceViewModel() {
   const [stagedVariables, setStagedVariables] = useState<WorkspaceVariables | null>(null)
   const stagedWorkspaceIdRef = useRef('')
   const [syncStatus, setSyncStatus] = useState('')
-  const [pendingMerge, setPendingMerge] = useState<PendingMergeState | null>(null)
+  const [pendingMerge, setPendingMerge] = useState<PendingMergeState | BranchConflicts | null>(null)
   const [mergeChoices, setMergeChoices] = useState<Record<string, 'local' | 'remote'>>({})
   const treeIndex = indexTree(tree)
   const notifications = useNotificationsViewModel()
@@ -226,6 +229,13 @@ export function useWorkspaceViewModel() {
       : undefined
   const activeWorkspace = localWorkspaces.find((item) => item.id === currentWorkspaceId)
   const isReadOnly = activeWorkspace?.role === 'viewer'
+  // A sync action reads this after its request answered, so it sees the workspace and the edits of now, not of the click.
+  const latestRef = useRef<Latest | null>(null)
+  useLayoutEffect(() => {
+    latestRef.current = activeWorkspace ? { workspace: activeWorkspace, tree, variables: workspaceVariables, activeEnvironmentId } : null
+  })
+  const latest = () => latestRef.current
+  const syncLock = useSyncLockViewModel()
   // In branch mode the history and the pending count show the commits of the branch being followed, like git log.
   const branchCommits = activeWorkspace?.usesBranches
     ? localCommits.filter((commit) => commit.branchId === activeWorkspace.branchId)
@@ -479,6 +489,16 @@ export function useWorkspaceViewModel() {
     setTree,
     setLocalCommits,
     persistActiveWorkspace,
+    latest,
+    lock: syncLock.lock,
+    clearStaged: () => {
+      setStagedSnapshot(null)
+      setStagedVariables(null)
+    },
+    onConflicts: (conflicts, choices) => {
+      setMergeChoices(choices)
+      setPendingMerge(conflicts)
+    },
     report: reportSync,
     setSyncStatus,
   })
@@ -516,6 +536,9 @@ export function useWorkspaceViewModel() {
     persistActiveWorkspace,
     pullBranches: branches.pullBranches,
     pushBranches: branches.pushBranches,
+    latest,
+    lock: syncLock.lock,
+    takePendingSave,
   })
   const { stageChanges, stageChange, saveCommit, discardLocalChanges, pullWorkspace, pushWorkspace, applyMergeResolution, revertToCommit } =
     syncActions
@@ -602,8 +625,8 @@ export function useWorkspaceViewModel() {
     if (!sessionToken || !user) return 'skipped'
     if (activeWorkspace?.cloudId === cloudId) {
       if (hasUnpushedChanges({ ...activeWorkspace, tree, variables: workspaceVariables })) return 'skipped'
-      await pullWorkspace({ quiet: true })
-      return 'active'
+      // Nothing comes back when another sync action is running: the copy did not follow the head.
+      return (await pullWorkspace({ quiet: true })) ? 'active' : 'skipped'
     }
     const stored = await workspaceStorageService.listWorkspaces()
     const copy = stored.find((item) => item.cloudId === cloudId && item.accountId === user.id)
@@ -761,6 +784,7 @@ export function useWorkspaceViewModel() {
     pendingPushCount,
     cloudHeadCommitId,
     usesBranches: Boolean(activeWorkspace?.usesBranches),
+    busy: syncLock.busy,
     branchName: branches.activeName,
     actions: {
       openHistory: commitDialog.openHistory,

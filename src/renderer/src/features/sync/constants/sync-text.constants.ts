@@ -206,11 +206,9 @@ export const SYNC_TEXT = {
     saveRefused: 'pull.saveRefused',
     pulling: 'pull.pulling',
     upToDate: 'pull.upToDate',
-    blocked: 'pull.blocked',
     conflicts: 'pull.conflicts',
     failed: 'pull.failed',
     pulled: 'pull.pulled',
-    merged: 'pull.merged',
     resolved: 'pull.resolved',
   },
   footer: {

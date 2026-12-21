@@ -3,11 +3,13 @@ import { type Dispatch, type SetStateAction, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type BranchApi,
+  type BranchConflicts,
   type BranchDialogProps,
   type BranchRow,
   type BranchState,
   createBranch,
   enableBranches,
+  type Latest,
   type MergePreview,
   pullBranch,
   pushBranch,
@@ -32,7 +34,13 @@ export type BranchSyncInput = {
   localCommits: LocalCommit[]
   setTree: Dispatch<SetStateAction<ApiNode[]>>
   setLocalCommits: Dispatch<SetStateAction<LocalCommit[]>>
-  persistActiveWorkspace: (patch: Partial<LocalWorkspace>) => void
+  // False when the app refused the save.
+  persistActiveWorkspace: (patch: Partial<LocalWorkspace>) => Promise<boolean>
+  // What is on screen now, read after a request has answered.
+  latest: () => Latest | null
+  lock: <T>(action: () => Promise<T>) => Promise<T | undefined>
+  clearStaged: () => void
+  onConflicts: (conflicts: BranchConflicts, choices: Record<string, 'local' | 'remote'>) => void
   report: (tone: Tone, message: string) => void
   setSyncStatus: Dispatch<SetStateAction<string>>
 }
@@ -43,6 +51,7 @@ function apiFor(session: Session): BranchApi {
     pullBranch: (branchId, deliver) => syncService.pullBranch({ ...session, branchId, deliver }),
     pushBranch: (branchId, commits, absorbPendingIds) => syncService.pushBranch({ ...session, branchId, commits, absorbPendingIds }),
     createBranch: (input) => syncService.createBranch({ ...session, ...input }),
+    findCommit: (commitId) => syncService.findCommit({ ...session, commitId }),
   }
 }
 
@@ -50,7 +59,7 @@ function apiFor(session: Session): BranchApi {
 export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   const { t } = useTranslation('sync')
   const queryClient = useQueryClient()
-  const { activeWorkspace: workspace, tree, report } = input
+  const { activeWorkspace: workspace, tree, report, lock } = input
   const [open, setOpen] = useState(false)
   const [newName, setNewName] = useState('')
   const [newFrom, setNewFrom] = useState('')
@@ -93,15 +102,26 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   if (main) localIds.add(main.id)
   if (activeId) localIds.add(activeId)
 
-  function stateOf(ws: LocalWorkspace): BranchState {
+  function stateOf(now: Latest): BranchState {
     return {
-      branchId: ws.branchId ?? null,
-      baseCommitId: ws.baseCommitId,
-      baseTree: ws.baseTree,
-      localHeadId: ws.localHeadId,
-      tree,
+      branchId: now.workspace.branchId ?? null,
+      baseCommitId: now.workspace.baseCommitId,
+      baseTree: now.workspace.baseTree,
+      localHeadId: now.workspace.localHeadId,
+      tree: now.tree,
       pendingIds,
     }
+  }
+
+  // What is on screen, when it is still this workspace.
+  function onScreen(): Latest | null {
+    const now = input.latest()
+    return now && now.workspace.id === workspace?.id ? now : null
+  }
+
+  const stateOnScreen = () => {
+    const now = onScreen()
+    return now ? stateOf(now) : null
   }
 
   async function commitsOf(): Promise<LocalCommit[]> {
@@ -120,11 +140,18 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
     return [...new Set([...localIds, ...(branchId ? [branchId] : [])])]
   }
 
-  function applyState(state: BranchState) {
+  // Writes a branch move into the workspace. False when the user left it, or the save was refused.
+  async function applyState(state: BranchState): Promise<boolean> {
+    const now = onScreen()
+    if (!now) return false
     input.setTree(state.tree)
     setPendingIds(state.pendingIds)
-    input.persistActiveWorkspace({
+    // A staged snapshot is a whole tree from before the move.
+    input.clearStaged()
+    return input.persistActiveWorkspace({
       tree: state.tree,
+      variables: now.variables,
+      activeEnvironmentId: now.activeEnvironmentId,
       baseTree: state.baseTree,
       baseCommitId: state.baseCommitId,
       localHeadId: state.localHeadId,
@@ -154,33 +181,44 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   }
 
   async function enable() {
-    if (!session || !workspace || unpushed) return
+    const started = onScreen()
+    if (!session || !started || unpushed) return
     await run(async () => {
-      const moved = await enableBranches(stateOf(workspace), await commitsOf(), apiFor(session))
+      const moved = await enableBranches(stateOf(started), await commitsOf(), apiFor(session), { latest: stateOnScreen })
       if (!moved) return report('error', t(SYNC_TEXT.branches.enableFailed))
-      applyState(moved.state)
+      await applyState(moved.state)
       await refreshBranches()
       report('success', t(SYNC_TEXT.branches.enabled))
     })
   }
 
-  async function pullBranches() {
+  async function pullBranches(choices: Record<string, 'local' | 'remote'> = {}) {
     if (!session) return
-    if (!workspace?.branchId) return report('error', t(SYNC_TEXT.branches.notEnabled))
+    const started = onScreen()
+    if (!started) return
+    if (!started.workspace.branchId) return report('error', t(SYNC_TEXT.branches.notEnabled))
     input.setSyncStatus(t(SYNC_TEXT.pull.pulling))
     await run(async () => {
-      const moved = await pullBranch(stateOf(workspace), await commitsOf(), apiFor(session))
+      const moved = await pullBranch(stateOf(started), await commitsOf(), apiFor(session), { choices, latest: stateOnScreen })
+      if (!moved) return
+      if (moved.conflicts.length) {
+        input.setSyncStatus(t(SYNC_TEXT.pull.conflicts))
+        input.onConflicts({ branch: true, workspaceId: started.workspace.id, conflicts: moved.conflicts, variableConflict: false }, choices)
+        return
+      }
+      // The workspace goes first: commits on a new head must not be saved beside a workspace still on the old one.
+      if (!(await applyState(moved.state))) return report('error', t(SYNC_TEXT.pull.saveRefused))
       await saveChanged(moved.rewritten)
-      applyState(moved.state)
       report('success', t(SYNC_TEXT.branches.pulled))
     })
   }
 
   async function switchTo(branchId: string) {
-    if (!session || !workspace) return
+    const started = onScreen()
+    if (!session || !started) return
     await run(async () => {
-      const moved = await switchBranch(stateOf(workspace), await commitsOf(), apiFor(session), branchId)
-      applyState(moved.state)
+      const moved = await switchBranch(stateOf(started), await commitsOf(), apiFor(session), branchId, { latest: stateOnScreen })
+      await applyState(moved.state)
       await refreshBranches()
       report('success', t(SYNC_TEXT.branches.switched))
     })
@@ -188,10 +226,12 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
 
   async function createNewBranch() {
     const name = newName.trim()
-    if (!session || !workspace || !name || !originValue) return
+    const started = onScreen()
+    if (!session || !started || !name || !originValue) return
     await run(async () => {
-      const moved = await createBranch(stateOf(workspace), await commitsOf(), apiFor(session), { name, fromBranchId: originValue })
-      applyState(moved.state)
+      const origin = { name, fromBranchId: originValue }
+      const moved = await createBranch(stateOf(started), await commitsOf(), apiFor(session), origin, { latest: stateOnScreen })
+      await applyState(moved.state)
       setNewName('')
       setCreating(false)
       await refreshBranches()
@@ -202,18 +242,29 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   // Sends the unpushed commits of the active branch to it. The cloud refuses when its head moved on, so the user pulls first.
   async function pushBranches() {
     if (!session) return
-    if (!workspace?.branchId) return report('error', t(SYNC_TEXT.branches.notEnabled))
+    const started = onScreen()
+    if (!started) return
+    if (!started.workspace.branchId) return report('error', t(SYNC_TEXT.branches.notEnabled))
     input.setSyncStatus(t(SYNC_TEXT.push.pushing))
     await run(async () => {
-      const pushed = await pushBranch(stateOf(workspace), await commitsOf(), apiFor(session))
+      const pushed = await pushBranch(stateOf(started), await commitsOf(), apiFor(session))
       if (pushed.pushed.length === 0) return report('info', t(SYNC_TEXT.push.nothing))
       await saveChanged(pushed.pushed)
-      applyState({
-        ...stateOf(workspace),
-        baseCommitId: pushed.headCommitId,
-        baseTree: pushed.pushed.at(-1)?.tree ?? workspace.baseTree,
-        pendingIds: [],
-      })
+      // A push moves the head only. The tree on screen, with anything typed meanwhile, stays.
+      const now = onScreen()
+      if (now) {
+        setPendingIds([])
+        await input.persistActiveWorkspace({
+          tree: now.tree,
+          variables: now.variables,
+          activeEnvironmentId: now.activeEnvironmentId,
+          baseCommitId: pushed.headCommitId,
+          baseTree: pushed.pushed.at(-1)?.tree ?? now.workspace.baseTree,
+          branchId: now.workspace.branchId,
+          usesBranches: true,
+          localBranchIds: localBranchIdsWith(now.workspace.branchId ?? null),
+        })
+      }
       report('success', t(SYNC_TEXT.branches.pushed, { count: pushed.pushed.length }))
     })
   }
@@ -253,8 +304,8 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
       current,
       cloud: false,
       action: current
-        ? { label: t(SYNC_TEXT.branches.pull), onRun: () => void pullBranches() }
-        : { label: t(SYNC_TEXT.branches.switch), onRun: () => void switchTo(branch.id) },
+        ? { label: t(SYNC_TEXT.branches.pull), onRun: () => void lock(() => pullBranches()) }
+        : { label: t(SYNC_TEXT.branches.switch), onRun: () => void lock(() => switchTo(branch.id)) },
       mergeLabel: t(SYNC_TEXT.branches.merge),
       onMerge: branch.name === 'main' ? null : () => void previewMerge(branch.id),
     }
@@ -277,7 +328,7 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   function selectBranch(branchId: string) {
     if (!localIds.has(branchId)) return setSelectedId(branchId)
     setSelectedId(null)
-    if (branchId !== activeId) void switchTo(branchId)
+    if (branchId !== activeId) void lock(() => switchTo(branchId))
   }
 
   function openDialog() {
@@ -303,7 +354,7 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
     onOpenChange: setOpen,
     title: t(SYNC_TEXT.branches.title),
     description: t(description),
-    enable: enableAvailable ? { label: t(SYNC_TEXT.branches.enable), disabled: unpushed, onEnable: () => void enable() } : null,
+    enable: enableAvailable ? { label: t(SYNC_TEXT.branches.enable), disabled: unpushed, onEnable: () => void lock(enable) } : null,
     local,
     cloud,
     selected,
@@ -323,7 +374,7 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
           canCreate: Boolean(newName.trim() && originValue),
           onOriginChange: setNewFrom,
           onNameChange: setNewName,
-          onCreate: () => void createNewBranch(),
+          onCreate: () => void lock(createNewBranch),
         }
       : null,
     mergeConfirm: merge
@@ -335,7 +386,7 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
           canConfirm: merge.preview.canMerge,
           confirmLabel: t(SYNC_TEXT.branches.mergeConfirm),
           cancelLabel: t(SYNC_TEXT.branches.mergeCancel),
-          onConfirm: () => void confirmMerge(),
+          onConfirm: () => void lock(confirmMerge),
           onCancel: () => setMerge(null),
         }
       : null,

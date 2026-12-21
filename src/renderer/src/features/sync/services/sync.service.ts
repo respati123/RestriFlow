@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { normalizeSharedTree, normalizeSharedVariables } from '@/features/collection'
 import {
   type CloudCommitDetailRecord,
   type CloudCommitRecord,
@@ -16,7 +17,7 @@ import {
   mergePreviewSchema,
   type WorkspaceBranch,
 } from '@/features/sync/models/collection-branch.model'
-import { apiCall, apiListAll } from '@/lib/api'
+import { ApiError, apiCall, apiListAll } from '@/lib/api'
 
 const eventsTicketSchema = z.object({ ticket: z.string() })
 
@@ -63,6 +64,17 @@ export const syncService = {
   getCommit: async (input: { token: string; cloudId: string; commitId: string }): Promise<CloudCommitDetailRecord> => {
     const data = await apiCall(`/api/workspaces/${input.cloudId}/sync/history/${input.commitId}`, { token: input.token })
     return cloudCommitDetailResponseSchema.parse(data).commit
+  },
+
+  // The content of one cloud commit, or null when the cloud has no such commit.
+  findCommit: async (input: { token: string; cloudId: string; commitId: string }) => {
+    try {
+      const commit = await syncService.getCommit(input)
+      return { tree: normalizeSharedTree(commit.tree), variables: normalizeSharedVariables(commit.variables) }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null
+      throw error
+    }
   },
 
   push: async (input: { token: string; cloudId: string; commits: LocalCommit[] }): Promise<string> => {

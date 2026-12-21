@@ -178,12 +178,10 @@
     "saveRefused": "Workspace berubah di luar app, jadi perubahan dari cloud belum diterapkan. Pilih versi yang mau dipertahankan, lalu pull lagi.",
     "pulling": "Mengambil perubahan dari cloud…",
     "upToDate": "Workspace sudah yang terbaru.",
-    "blocked": "Commit perubahan lokal sebelum mengambil pembaruan cloud.",
     "conflicts": "Periksa item workspace yang bertabrakan untuk menyelesaikan pengambilan.",
     "failed": "Perubahan cloud tidak dapat diambil.",
     "pulled": "Versi terbaru dari cloud sudah diambil.",
-    "merged": "Pembaruan cloud sudah digabung. Kirim commit penggabungan untuk membagikannya.",
-    "resolved": "Konflik sudah diselesaikan. Kirim commit penggabungan untuk membagikannya."
+    "resolved": "Konflik sudah diselesaikan. Push untuk membagikan perubahan Anda."
   },
   "footer": {
     "closeMenu": "Tutup menu sinkronisasi",
