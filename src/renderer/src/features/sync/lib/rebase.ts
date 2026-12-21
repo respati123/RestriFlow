@@ -3,6 +3,7 @@ import { mergeTreeSnapshots, type SyncConflict } from '@/lib/merge'
 import { getWorkspaceChanges } from '@/lib/workspace-changes'
 import {
   mergeWorkspaceVariables,
+  normalizeWorkspaceVariables,
   shareableWorkspaceVariables,
   type WorkspaceVariables,
   workspaceVariablesChangeId,
@@ -107,7 +108,11 @@ export function mergeTrees(
   return { tree: keepLocalFiles(merged.tree, mine), conflicts: merged.conflicts }
 }
 
-const normalized = (snapshot: Snapshot): Snapshot => ({ ...snapshot, tree: normalizeTree(snapshot.tree) })
+// The database reorders object keys, and the merge compares text, so every side is rebuilt the same way.
+const normalized = (snapshot: Snapshot): Snapshot => ({
+  tree: normalizeTree(snapshot.tree),
+  variables: normalizeWorkspaceVariables(snapshot.variables),
+})
 
 export function rebaseLocalWork(input: {
   work: LocalWork

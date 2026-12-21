@@ -95,6 +95,22 @@ describe('rebaseLocalWork', () => {
     expect(rebased.working.tree[0]).toMatchObject({ bodyPath: '/home/a.pdf' })
   })
 
+  it('does not read a different key order as a variable change', () => {
+    const base = { globals: [{ id: 'g', name: 'host', value: '1', secret: false }], environments: [] }
+    const reordered = { environments: [], globals: [{ secret: false, value: '1', name: 'host', id: 'g' }] }
+    const changed = { globals: [{ id: 'g', name: 'host', value: '2', secret: false }], environments: [] }
+
+    const rebased = rebaseLocalWork({
+      work: work({ tree: [], variables: base }),
+      working: { tree: [], variables: reordered },
+      newBase: { tree: [], variables: changed },
+      newHeadId: 'h2',
+    })
+
+    expect(rebased.variableConflict).toBe(false)
+    expect(rebased.working.variables.globals[0]?.value).toBe('2')
+  })
+
   it('reports variables both sides changed', () => {
     const named = (name: string) => ({ globals: [{ id: 'g', name, value: '1', secret: false }], environments: [] })
 
