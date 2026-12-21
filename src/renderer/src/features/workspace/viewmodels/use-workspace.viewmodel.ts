@@ -220,10 +220,13 @@ export function useWorkspaceViewModel() {
   const isReadOnly = activeWorkspace?.role === 'viewer'
   // A sync action reads this after its request answered, so it sees the workspace and the edits of now, not of the click.
   const latestRef = useRef<Latest | null>(null)
+  const recordsRef = useRef(localWorkspaces)
   useLayoutEffect(() => {
+    recordsRef.current = localWorkspaces
     latestRef.current = activeWorkspace ? { workspace: activeWorkspace, tree, variables: workspaceVariables, activeEnvironmentId } : null
   })
   const latest = () => latestRef.current
+  const recordOf = (workspaceId: string) => recordsRef.current.find((item) => item.id === workspaceId)
   const syncLock = useSyncLockViewModel()
   const queryClient = useQueryClient()
   // In branch mode the history and the pending count show the commits of the branch being followed, like git log.
@@ -532,6 +535,7 @@ export function useWorkspaceViewModel() {
     pullBranches: branches.pullBranches,
     pushBranches: branches.pushBranches,
     latest,
+    recordOf,
     lock: syncLock.lock,
     takePendingSave,
   })
