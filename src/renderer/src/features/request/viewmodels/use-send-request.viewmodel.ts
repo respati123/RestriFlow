@@ -148,7 +148,13 @@ export function useSendRequestViewModel({
       const applied = applyVariableChanges(state.variables, environmentId, run)
       state.variables = applied.variables
       scripts.skipped.push(...applied.skipped)
-      if (run.writes.length > 0 || run.removals.length > 0) context.updateVariables(state.variables)
+      if (run.writes.length === 0 && run.removals.length === 0) return
+      // A pull or a workspace switch may have happened while the request was out: write onto what the app holds now.
+      const now = contextRef.current
+      if (now.workspaceId !== context.workspaceId) return
+      const next = applyVariableChanges(now.variables, environmentId, run).variables
+      contextRef.current = { ...now, variables: next }
+      now.updateVariables(next)
     }
 
     try {
