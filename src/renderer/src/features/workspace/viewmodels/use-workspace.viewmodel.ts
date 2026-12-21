@@ -1,24 +1,17 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAiConnectViewModel } from '@/features/ai-connect'
-import {
-  firstRequestId,
-  indexTree,
-  initialTree,
-  isFolder,
-  normalizeSharedTree,
-  normalizeSharedVariables,
-  useCollectionTreeViewModel,
-} from '@/features/collection'
-import { NOTIFICATION_TEXT, teamUpdateDismissMs, useNotificationsViewModel } from '@/features/notifications'
+import { firstRequestId, indexTree, initialTree, isFolder, useCollectionTreeViewModel } from '@/features/collection'
+import { NOTIFICATION_TEXT, useNotificationsViewModel } from '@/features/notifications'
 import { useReferenceEditViewModel } from '@/features/request'
 import { useSavedResponsesViewModel } from '@/features/response'
 import {
+  type BranchConflicts,
   type CloudWorkspace,
   changeStatusKey,
+  type Latest,
   type PendingMergeState,
-  SYNC_TEXT,
-  syncService,
   useCommitDialogStateViewModel,
   useCommitDialogViewModel,
   useDiscardDialogViewModel,
@@ -26,18 +19,17 @@ import {
   useSyncFooterViewModel,
 } from '@/features/sync'
 import { useEnvironmentTabViewModel, useVariableQuickEditViewModel, useVariablesDialogViewModel } from '@/features/variables'
-import { refreshedToHead } from '@/features/workspace/lib/head-refresh'
-import { pullNoticeNeeded, pushedByTeammate } from '@/features/workspace/lib/live-update-notice'
 import { referenceGroups } from '@/features/workspace/lib/reference-groups'
 import { readTree } from '@/features/workspace/lib/storage'
-import { hasUnpushedChanges } from '@/features/workspace/lib/unpushed-changes'
 import { workspaceTabKey } from '@/features/workspace/lib/workspace-tabs'
-import type { WorkspaceTab, WorkspaceUpdateEvent } from '@/features/workspace/models/workspace.model'
+import type { WorkspaceTab } from '@/features/workspace/models/workspace.model'
 import { appUpdateService, type UpdateStatus } from '@/features/workspace/services/app-update.service'
 import { workspaceStorageService } from '@/features/workspace/services/workspace-storage.service'
 import { useCloudRealtimeViewModel } from '@/features/workspace/viewmodels/use-cloud-realtime.viewmodel'
 import { useCollectionWidthViewModel } from '@/features/workspace/viewmodels/use-collection-width.viewmodel'
+import { usePullStatusViewModel } from '@/features/workspace/viewmodels/use-pull-status.viewmodel'
 import { useSendHistoryViewModel } from '@/features/workspace/viewmodels/use-send-history.viewmodel'
+import { useSyncLockViewModel } from '@/features/workspace/viewmodels/use-sync-lock.viewmodel'
 import { useWorkspaceBranchesViewModel } from '@/features/workspace/viewmodels/use-workspace-branches.viewmodel'
 import { useWorkspaceChangesViewModel } from '@/features/workspace/viewmodels/use-workspace-changes.viewmodel'
 import { useWorkspaceChromeViewModel } from '@/features/workspace/viewmodels/use-workspace-chrome.viewmodel'
@@ -155,7 +147,7 @@ export function useWorkspaceViewModel() {
   const [stagedVariables, setStagedVariables] = useState<WorkspaceVariables | null>(null)
   const stagedWorkspaceIdRef = useRef('')
   const [syncStatus, setSyncStatus] = useState('')
-  const [pendingMerge, setPendingMerge] = useState<PendingMergeState | null>(null)
+  const [pendingMerge, setPendingMerge] = useState<PendingMergeState | BranchConflicts | null>(null)
   const [mergeChoices, setMergeChoices] = useState<Record<string, 'local' | 'remote'>>({})
   const treeIndex = indexTree(tree)
   const notifications = useNotificationsViewModel()
@@ -226,6 +218,14 @@ export function useWorkspaceViewModel() {
       : undefined
   const activeWorkspace = localWorkspaces.find((item) => item.id === currentWorkspaceId)
   const isReadOnly = activeWorkspace?.role === 'viewer'
+  // A sync action reads this after its request answered, so it sees the workspace and the edits of now, not of the click.
+  const latestRef = useRef<Latest | null>(null)
+  useLayoutEffect(() => {
+    latestRef.current = activeWorkspace ? { workspace: activeWorkspace, tree, variables: workspaceVariables, activeEnvironmentId } : null
+  })
+  const latest = () => latestRef.current
+  const syncLock = useSyncLockViewModel()
+  const queryClient = useQueryClient()
   // In branch mode the history and the pending count show the commits of the branch being followed, like git log.
   const branchCommits = activeWorkspace?.usesBranches
     ? localCommits.filter((commit) => commit.branchId === activeWorkspace.branchId)
@@ -233,8 +233,13 @@ export function useWorkspaceViewModel() {
   useCloudRealtimeViewModel({
     sessionToken,
     setCloudWorkspaces,
-    onWorkspaceUpdated: (event) => void handleWorkspaceUpdated(event),
-    onWorkspaceChanged: () => void storage.refreshAccount(),
+    onWorkspaceUpdated: (event) => void pullStatus.onWorkspaceUpdated(event),
+    onWorkspaceChanged: (workspaceId) => {
+      void storage.refreshAccount()
+      void pullStatus.onWorkspaceChanged(workspaceId)
+    },
+    // Pushes made while the socket was down sent no event.
+    onConnected: () => void queryClient.invalidateQueries({ queryKey: ['sync', 'branches'] }),
   })
   const changes = useWorkspaceChangesViewModel({
     tree,
@@ -479,6 +484,16 @@ export function useWorkspaceViewModel() {
     setTree,
     setLocalCommits,
     persistActiveWorkspace,
+    latest,
+    lock: syncLock.lock,
+    clearStaged: () => {
+      setStagedSnapshot(null)
+      setStagedVariables(null)
+    },
+    onConflicts: (conflicts, choices) => {
+      setMergeChoices(choices)
+      setPendingMerge(conflicts)
+    },
     report: reportSync,
     setSyncStatus,
   })
@@ -516,6 +531,9 @@ export function useWorkspaceViewModel() {
     persistActiveWorkspace,
     pullBranches: branches.pullBranches,
     pushBranches: branches.pushBranches,
+    latest,
+    lock: syncLock.lock,
+    takePendingSave,
   })
   const { stageChanges, stageChange, saveCommit, discardLocalChanges, pullWorkspace, pushWorkspace, applyMergeResolution, revertToCommit } =
     syncActions
@@ -550,7 +568,6 @@ export function useWorkspaceViewModel() {
 
   const { t: tSync } = useTranslation('sync')
 
-  // A teammate pushed to a cloud workspace. A copy with no unpushed work moves to the new head. Otherwise the user is asked to pull.
   // The user keeps the version on screen. It is written over the saved one, which the user has now chosen to replace.
   async function keepMyVersion() {
     if (!activeWorkspace) return
@@ -561,63 +578,6 @@ export function useWorkspaceViewModel() {
     if (saved) storage.clearSaveConflict()
   }
 
-  async function handleWorkspaceUpdated(event: WorkspaceUpdateEvent) {
-    const actor = event.actorEmail ?? tSync(SYNC_TEXT.live.unnamed)
-    const commits =
-      event.commitCount === 1 ? tSync(SYNC_TEXT.live.oneCommit) : tSync(SYNC_TEXT.live.manyCommits, { count: event.commitCount ?? 0 })
-    const pushed =
-      event.message === undefined
-        ? tSync(SYNC_TEXT.live.pushed, { actor, commits })
-        : tSync(SYNC_TEXT.live.pushedWithMessage, { actor, commits, message: event.message })
-    try {
-      const result = await autoUpdateFromHead(event.workspaceId)
-      // Every push from a teammate is announced. A copy that could not follow the head asks for a manual pull, so that notice stays until dismissed.
-      if (pushedByTeammate(event, user?.id ?? null)) {
-        const pullNeeded = pullNoticeNeeded(event, user?.id ?? null, result)
-        const message = pullNeeded ? pushed : tSync(SYNC_TEXT.live.updated, { actor })
-        setSyncStatus(message)
-        const changes = event.changes ?? []
-        notifications.notify({
-          id: `pull-${event.headCommitId}`,
-          tone: pullNeeded ? 'action' : 'info',
-          // A team update leaves on its own. The pull button stays while this copy cannot follow the head by itself.
-          autoDismissMs: teamUpdateDismissMs,
-          title: tNotice(NOTIFICATION_TEXT.teamUpdate),
-          body: message,
-          details: changes.map((change) => ({
-            label: change.method ? `${change.method} ${change.name}` : change.name,
-            kind: change.status,
-          })),
-          moreCount: Math.max(0, (event.changeTotal ?? changes.length) - changes.length),
-          ...(pullNeeded ? { actionLabel: tNotice(NOTIFICATION_TEXT.pullNow), onAction: () => void pullWorkspace() } : {}),
-        })
-      }
-    } catch (error) {
-      setSyncStatus(error instanceof Error ? error.message : pushed)
-    }
-  }
-
-  // Moves an open or background copy of a cloud workspace to its head, when that copy has no unpushed work.
-  async function autoUpdateFromHead(cloudId: string): Promise<'active' | 'background' | 'skipped'> {
-    if (!sessionToken || !user) return 'skipped'
-    if (activeWorkspace?.cloudId === cloudId) {
-      if (hasUnpushedChanges({ ...activeWorkspace, tree, variables: workspaceVariables })) return 'skipped'
-      await pullWorkspace({ quiet: true })
-      return 'active'
-    }
-    const stored = await workspaceStorageService.listWorkspaces()
-    const copy = stored.find((item) => item.cloudId === cloudId && item.accountId === user.id)
-    if (!copy || hasUnpushedChanges(copy)) return 'skipped'
-    const pulled = await syncService.pull({ token: sessionToken, cloudId })
-    const next = refreshedToHead(copy, {
-      headCommitId: pulled.headCommitId,
-      tree: normalizeSharedTree(pulled.tree),
-      variables: normalizeSharedVariables(pulled.variables),
-    })
-    await workspaceStorageService.saveWorkspace(next)
-    setLocalWorkspaces((current) => current.map((item) => (item.id === next.id ? next : item)))
-    return 'background'
-  }
   const statusText = (status: WorkspaceChange['status']) => tSync(changeStatusKey(status))
   const commitDialog = useCommitDialogViewModel({
     open: commitDialogOpen,
@@ -748,6 +708,19 @@ export function useWorkspaceViewModel() {
     },
   })
 
+  const pullStatus = usePullStatusViewModel({
+    sessionToken,
+    workspaces: localWorkspaces,
+    activeWorkspace,
+    localCommits,
+    headId: activeWorkspace?.usesBranches ? branches.activeHeadId : cloudHeadCommitId,
+    latest,
+    pull: () => void pullWorkspace(),
+    openWorkspace: activateWorkspace,
+    notify: notifications.notify,
+    dismiss: notifications.stack.onDismiss,
+  })
+
   const syncFooter = useSyncFooterViewModel({
     open: syncMenuOpen,
     onOpenChange: setSyncMenuOpen,
@@ -759,8 +732,9 @@ export function useWorkspaceViewModel() {
     changeCount: workspaceChanges.length,
     historyCount: historyCommits.length,
     pendingPushCount,
-    cloudHeadCommitId,
-    usesBranches: Boolean(activeWorkspace?.usesBranches),
+    cloudHeadCommitId: activeWorkspace?.usesBranches ? branches.activeHeadId : cloudHeadCommitId,
+    behindCount: pullStatus.behindCount,
+    busy: syncLock.busy,
     branchName: branches.activeName,
     actions: {
       openHistory: commitDialog.openHistory,

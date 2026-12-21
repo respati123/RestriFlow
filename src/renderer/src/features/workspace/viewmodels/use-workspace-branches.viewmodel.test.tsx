@@ -25,7 +25,7 @@ const commit: LocalCommit = {
 
 function setup(pushError?: unknown, overrides: Partial<LocalWorkspace> = {}) {
   const setLocalCommits = vi.fn()
-  const persistActiveWorkspace = vi.fn()
+  const persistActiveWorkspace = vi.fn(async () => true)
   const report = vi.fn()
   const workspace: LocalWorkspace = {
     id: 'w1',
@@ -59,6 +59,10 @@ function setup(pushError?: unknown, overrides: Partial<LocalWorkspace> = {}) {
         setTree: vi.fn(),
         setLocalCommits,
         persistActiveWorkspace,
+        latest: () => ({ workspace, tree: workspace.tree, variables: emptyWorkspaceVariables(), activeEnvironmentId: null }),
+        lock: (action) => action(),
+        clearStaged: vi.fn(),
+        onConflicts: vi.fn(),
         report,
         setSyncStatus: vi.fn(),
       }),

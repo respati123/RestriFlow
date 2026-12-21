@@ -1,6 +1,7 @@
 export const NOTIFICATION_TEXT = {
   dismiss: 'dismiss',
-  teamUpdate: 'teamUpdate',
+  teamUpdateIn: 'teamUpdateIn',
+  openWorkspace: 'openWorkspace',
   updateAvailable: 'updateAvailable',
   updateAvailableBody: 'updateAvailableBody',
   updateDownload: 'updateDownload',

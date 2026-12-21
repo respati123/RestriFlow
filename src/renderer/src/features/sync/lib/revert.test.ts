@@ -7,8 +7,8 @@ describe('revertSucceeded', () => {
     expect(revertSucceeded('upToDate')).toBe(true)
   })
 
-  it('does not count a blocked, conflicted, or failed pull, so its message stays visible', () => {
-    expect(revertSucceeded('blocked')).toBe(false)
+  it('does not count a dropped, conflicted, or failed pull, so its message stays visible', () => {
+    expect(revertSucceeded('stale')).toBe(false)
     expect(revertSucceeded('conflicts')).toBe(false)
     expect(revertSucceeded('failed')).toBe(false)
   })

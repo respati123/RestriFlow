@@ -37,8 +37,15 @@ function api(overrides: Partial<BranchApi> = {}): BranchApi {
       createdBy: 'u1',
       createdAt: '2026-12-01T00:00:00Z',
     })),
+    findCommit: vi.fn(async () => null),
     ...overrides,
   }
+}
+
+async function pulled(...input: Parameters<typeof pullBranch>) {
+  const moved = await pullBranch(...input)
+  if (!moved) throw new Error('the pull was dropped')
+  return moved
 }
 
 const onMain: BranchState = {
@@ -62,7 +69,7 @@ describe('pulling the active branch', () => {
       })),
     })
 
-    const moved = await pullBranch(onMain, [], remote)
+    const moved = await pulled(onMain, [], remote)
 
     expect(remote.pullBranch).toHaveBeenCalledWith('main', true)
     expect(moved.state.tree.map((node) => node.id)).toEqual(['users', 'orders', 'reports'])
@@ -79,24 +86,55 @@ describe('pulling the active branch', () => {
       })),
     })
 
-    const moved = await pullBranch(state, [], remote)
+    const moved = await pulled(state, [], remote)
 
     expect(names(moved.state.tree)).toEqual(['Users edited', 'Orders v2'])
     expect(moved.state.baseCommitId).toBe('main-2')
     expect(moved.rewritten).toEqual([])
   })
 
-  it('moves unpushed commits of this branch onto the new head, and leaves other branches alone', async () => {
-    const mine = commit('m1', 'main', [folder('users', 'Users local')], '2026-12-01T10:00:00Z')
+  it('replays unpushed commits of this branch on the new head, and keeps what they changed', async () => {
+    const mine = commit('m1', 'main', [...base, folder('mine', 'Mine')], '2026-12-01T10:00:00Z')
     const other = commit('f1', 'feature', [folder('orders', 'Feature')], '2026-12-01T11:00:00Z')
     const remote = api({
-      pullBranch: vi.fn(async () => ({ branch: { id: 'main', name: 'main' }, headCommitId: 'main-2', tree: base })),
+      pullBranch: vi.fn(async () => ({
+        branch: { id: 'main', name: 'main' },
+        headCommitId: 'main-2',
+        tree: [...base, folder('theirs', 'Theirs')],
+      })),
     })
 
-    const moved = await pullBranch({ ...onMain, localHeadId: 'm1' }, [mine, other], remote)
+    const moved = await pulled({ ...onMain, localHeadId: 'm1', tree: mine.tree }, [mine, other], remote)
 
-    expect(moved.rewritten).toEqual([expect.objectContaining({ id: 'm1', parentIds: ['main-2'], tree: base })])
+    expect(moved.rewritten).toEqual([expect.objectContaining({ id: 'm1', parentIds: ['main-2'] })])
+    expect(names(moved.rewritten[0]?.tree ?? []).sort()).toEqual(['Mine', 'Orders', 'Theirs', 'Users'])
+    expect(names(moved.state.tree).sort()).toEqual(['Mine', 'Orders', 'Theirs', 'Users'])
     expect(moved.state.localHeadId).toBe('m1')
+  })
+
+  it('moves nothing while an item both sides changed has no choice, then applies the choice', async () => {
+    const mine = commit('m1', 'main', [folder('users', 'Users mine'), folder('orders', 'Orders')], '2026-12-01T10:00:00Z')
+    const state: BranchState = { ...onMain, localHeadId: 'm1', tree: mine.tree }
+    const remote = api({
+      pullBranch: vi.fn(async () => ({
+        branch: { id: 'main', name: 'main' },
+        headCommitId: 'main-2',
+        tree: [folder('users', 'Users theirs'), folder('orders', 'Orders')],
+      })),
+    })
+
+    const asked = await pulled(state, [mine], remote)
+    expect(asked.conflicts.map((conflict) => conflict.id)).toEqual(['users'])
+    expect(asked.rewritten).toEqual([])
+    expect(asked.state).toEqual(state)
+
+    const moved = await pulled(state, [mine], remote, { choices: { users: 'remote' } })
+    expect(names(moved.state.tree)).toEqual(['Users theirs', 'Orders'])
+    expect(names(moved.rewritten[0]?.tree ?? [])).toEqual(['Users theirs', 'Orders'])
+  })
+
+  it('writes nothing when the user left the workspace while the cloud answered', async () => {
+    expect(await pullBranch(onMain, [], api(), { latest: () => null })).toBeNull()
   })
 })
 
@@ -140,6 +178,15 @@ describe('creating a branch', () => {
 })
 
 describe('pushing the active branch', () => {
+  it('leaves the files of this device out of what it sends', async () => {
+    const upload: ApiNode = { id: 'u', kind: 'request', name: 'u', method: 'POST', url: '', body: '', bodyPath: '/home/a.pdf' }
+    const remote = api()
+
+    await pushBranch({ ...onMain, localHeadId: 'm1' }, [commit('m1', 'main', [upload], '2026-12-01T10:00:00Z')], remote)
+
+    expect(JSON.stringify(vi.mocked(remote.pushBranch).mock.calls[0]?.[1])).not.toContain('bodyPath')
+  })
+
   it('names the waiting changes it delivered, so the cloud commits exactly them', async () => {
     const mine = commit('m1', 'main', [folder('users', 'Users')], '2026-12-01T10:00:00Z')
     const remote = api()

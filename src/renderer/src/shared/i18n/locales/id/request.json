@@ -290,6 +290,17 @@
       "hide": "Sembunyikan nilai",
       "empty": "Pilih nilai untuk melihatnya di sini."
     },
+    "picker": {
+      "choose": "Pilih request",
+      "search": "Cari request",
+      "clear": "Hapus pencarian",
+      "total": "{{total}} request",
+      "count": "{{shown}} dari {{total}}",
+      "noMatch": "Tidak ada request yang cocok dengan \"{{query}}\".",
+      "noRequests": "Tidak ada request lain untuk dibaca.",
+      "more": "Menampilkan {{limit}} pertama. Ketik lagi untuk mempersempit daftar.",
+      "root": "Tingkat atas"
+    },
     "sources": {
       "response": "Response tersimpan",
       "request": "Request ini"

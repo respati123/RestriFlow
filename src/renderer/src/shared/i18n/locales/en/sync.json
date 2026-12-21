@@ -61,6 +61,7 @@
     "accepted": "Invite accepted. Workspace added."
   },
   "commit": {
+    "busy": "A sync is still running. Commit again when it finishes.",
     "stageFirst": "Stage at least one change before committing.",
     "nothingStaged": "There are no staged changes to commit.",
     "saved": "Commit saved locally.",
@@ -162,7 +163,7 @@
     "pushing": "Pushing commits…",
     "publishing": "Publishing workspace and pushing commits…",
     "pushed": "Pushed commits to the cloud.",
-    "conflictOnCloud": "The cloud version advanced. Pulling changes for merge…",
+    "conflictOnCloud": "The cloud has newer changes. Pull first, then push again.",
     "conflictPublished": "The workspace was published, but its cloud version changed. Pull before pushing again.",
     "failed": "Could not push commits."
   },
@@ -172,18 +173,18 @@
     "unnamed": "A teammate",
     "pushed": "{{actor}} pushed {{commits}}. Pull to get updates.",
     "pushedWithMessage": "{{actor}} pushed {{commits}}: “{{message}}”. Pull to get updates.",
-    "updated": "Updated to the latest version from {{actor}}."
+    "branchBehind_one": "{{count}} commit on branch {{branch}} is waiting. Pull to get it.",
+    "branchBehind_other": "{{count}} commits on branch {{branch}} are waiting. Pull to get them."
   },
   "pull": {
+    "changed": "The workspace changed since it was compared, so nothing was saved. Pull again.",
     "saveRefused": "The workspace changed outside the app, so the cloud changes were not applied. Choose which version to keep, then pull again.",
     "pulling": "Pulling cloud changes…",
     "upToDate": "Workspace is up to date.",
-    "blocked": "Commit local changes before pulling cloud updates.",
     "conflicts": "Review the conflicting workspace items to finish pulling.",
     "failed": "Could not pull cloud changes.",
     "pulled": "Pulled the latest cloud version.",
-    "merged": "Remote updates merged. Push the merge commit to share it.",
-    "resolved": "Conflicts resolved. Push the merge commit to share it."
+    "resolved": "Conflicts resolved. Push to share your changes."
   },
   "footer": {
     "closeMenu": "Close sync menu",
@@ -197,6 +198,8 @@
     "commit": "Commit",
     "pull": "Pull",
     "updatesAvailable": "Updates available",
+    "toPull_one": "{{count}} commit to pull",
+    "toPull_other": "{{count}} commits to pull",
     "push": "Push",
     "pushCount_one": "{{count}} commit",
     "pushCount_other": "{{count}} commits",

@@ -22,7 +22,10 @@ export type SyncFooterInput = {
   historyCount: number
   pendingPushCount: number
   cloudHeadCommitId: string | null | undefined
-  usesBranches: boolean
+  // Commits a pull would bring. 0: none. null: the cloud moved and the count is not known.
+  behindCount: number | null
+  // A sync action is running, so Pull and Push wait for it.
+  busy: boolean
   // The branch the working copy follows. Shown next to the sync status, not in its menu.
   branchName: string | null
   actions: {
@@ -40,9 +43,9 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
   const { t } = useTranslation('sync')
   const { workspace, actions, pendingPushCount: pending } = input
   const cloud = Boolean(workspace?.cloudId)
-  // A workspace that syncs by branch has no single head to follow, so the workspace head does not show an update.
-  const cloudUpdateAvailable =
-    !input.usesBranches && Boolean(workspace?.cloudId && input.cloudHeadCommitId && input.cloudHeadCommitId !== workspace?.baseCommitId)
+  const behind = input.behindCount
+  const cloudUpdateAvailable = cloud && behind !== 0
+  const updateLabel = behind ? t(SYNC_TEXT.footer.toPull, { count: behind }) : t(SYNC_TEXT.footer.cloudUpdatesAvailable)
   const pendingLabel = t(SYNC_TEXT.footer.pendingToPush, { count: pending })
 
   const pushDisabledReason = !input.signedIn
@@ -95,8 +98,12 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
       key: 'pull',
       icon: '↓',
       label: t(SYNC_TEXT.footer.pull),
-      detail: cloudUpdateAvailable ? t(SYNC_TEXT.footer.updatesAvailable) : null,
-      disabled: !input.signedIn || !cloud,
+      detail: cloudUpdateAvailable
+        ? behind
+          ? t(SYNC_TEXT.footer.pushCount, { count: behind })
+          : t(SYNC_TEXT.footer.updatesAvailable)
+        : null,
+      disabled: !input.signedIn || !cloud || input.busy,
       autoFocus: false,
       onSelect: choose(actions.pull),
     },
@@ -105,7 +112,7 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
       icon: '↑',
       label: t(SYNC_TEXT.footer.push),
       detail: pending > 0 ? t(SYNC_TEXT.footer.pushCount, { count: pending }) : null,
-      disabled: !input.signedIn || input.readOnly || !pending,
+      disabled: !input.signedIn || input.readOnly || !pending || input.busy,
       autoFocus: false,
       onSelect: choose(actions.push),
     },
@@ -115,8 +122,7 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
   if (input.changeCount > 0) statusLines.push({ key: 'changes', text: t(SYNC_TEXT.footer.localChange, { count: input.changeCount }) })
   if (pending > 0 && cloud) statusLines.push({ key: 'pending', text: pendingLabel })
   if (pending > 0 && !cloud) statusLines.push({ key: 'localCommits', text: t(SYNC_TEXT.footer.localCommit, { count: pending }) })
-  if (cloudUpdateAvailable)
-    statusLines.push({ key: 'cloudUpdate', text: t(SYNC_TEXT.footer.cloudUpdatesAvailable), className: 'sidebar-cloud-status' })
+  if (cloudUpdateAvailable) statusLines.push({ key: 'cloudUpdate', text: updateLabel, className: 'sidebar-cloud-status' })
   const idle = !input.changeCount && !pending && !cloudUpdateAvailable
   if (idle && !cloud) statusLines.push({ key: 'saved', text: t(SYNC_TEXT.footer.savedLocally) })
   if (idle && cloud && input.cloudHeadCommitId) statusLines.push({ key: 'upToDate', text: t(SYNC_TEXT.footer.cloudUpToDate) })
@@ -124,7 +130,7 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
 
   const statusAria = cloud ? pendingLabel : t(SYNC_TEXT.footer.savedLocally)
   const indicators: { key: string; text: string; title: string }[] = []
-  if (cloudUpdateAvailable) indicators.push({ key: 'update', text: '↓', title: t(SYNC_TEXT.footer.cloudUpdatesAvailable) })
+  if (cloudUpdateAvailable) indicators.push({ key: 'update', text: `↓${behind ?? ''}`, title: updateLabel })
   if (pending > 0 && cloud) indicators.push({ key: 'push', text: `↑${pending}`, title: pendingLabel })
   if (!cloudUpdateAvailable && (!pending || !cloud))
     indicators.push({ key: 'idle', text: '•', title: cloud ? t(SYNC_TEXT.footer.upToDate) : t(SYNC_TEXT.footer.savedLocally) })
@@ -150,17 +156,11 @@ export function useSyncFooterViewModel(input: SyncFooterInput) {
     closeLabel: t(SYNC_TEXT.footer.closeMenu),
     menuLabel: t(SYNC_TEXT.footer.menuLabel),
     title: workspace?.name ?? t(SYNC_TEXT.footer.defaultName),
-    subtitle: cloud
-      ? cloudUpdateAvailable
-        ? t(SYNC_TEXT.footer.cloudUpdatesAvailable)
-        : t(SYNC_TEXT.footer.cloudWorkspace)
-      : t(SYNC_TEXT.footer.localVault),
+    subtitle: cloud ? (cloudUpdateAvailable ? updateLabel : t(SYNC_TEXT.footer.cloudWorkspace)) : t(SYNC_TEXT.footer.localVault),
     triggerLabel: t(SYNC_TEXT.footer.trigger),
     trigger: {
       disabled: !workspace,
-      ariaLabel: cloudUpdateAvailable
-        ? t(SYNC_TEXT.footer.metaUpdate, { status: statusAria, update: t(SYNC_TEXT.footer.cloudUpdatesAvailable) })
-        : statusAria,
+      ariaLabel: cloudUpdateAvailable ? t(SYNC_TEXT.footer.metaUpdate, { status: statusAria, update: updateLabel }) : statusAria,
       changeCount: input.changeCount,
       indicators,
     },

@@ -13,7 +13,8 @@ function input(overrides: Partial<SyncFooterInput> = {}): SyncFooterInput {
     historyCount: 0,
     pendingPushCount: 0,
     cloudHeadCommitId: undefined,
-    usesBranches: false,
+    behindCount: 0,
+    busy: false,
     branchName: null,
     actions: { openHistory: vi.fn(), openBranches: vi.fn(), discard: vi.fn(), openCommit: vi.fn(), pull: vi.fn(), push: vi.fn() },
     ...overrides,
@@ -39,12 +40,13 @@ describe('useSyncFooterViewModel', () => {
           workspace: { name: 'Platform', cloudId: 'cloud-1', baseCommitId: 'head-1' },
           signedIn: true,
           cloudHeadCommitId: 'head-2',
+          behindCount: 3,
         }),
       ),
     )
-    expect(result.current.cloudItems.find((item) => item.key === 'pull')?.detail).toBe('Updates available')
-    expect(result.current.trigger.indicators.map((indicator) => indicator.key)).toContain('update')
-    expect(result.current.statusLines.map((line) => line.key)).toContain('cloudUpdate')
+    expect(result.current.cloudItems.find((item) => item.key === 'pull')?.detail).toBe('3 commits')
+    expect(result.current.trigger.indicators.map((indicator) => indicator.text)).toContain('↓3')
+    expect(result.current.summary).toContain('3 commits to pull')
   })
 
   it('closes the menu before running the chosen action', () => {

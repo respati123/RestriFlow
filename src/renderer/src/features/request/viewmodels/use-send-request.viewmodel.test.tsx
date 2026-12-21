@@ -130,6 +130,44 @@ describe('useSendRequestViewModel scripts', () => {
     expect(last.globals.find((row) => row.name === 'token')?.value).toBe('abc')
   })
 
+  it('writes what a post-script saved onto the variables the app holds now, not the ones at send time', async () => {
+    vi.spyOn(requestService, 'runScript').mockResolvedValue(scriptRun({ writes: [{ scope: 'global', name: 'token', value: 'abc' }] }))
+    let answer: (response: ResponseData) => void = () => undefined
+    vi.spyOn(requestService, 'send').mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const stale = vi.fn()
+    const fresh = vi.fn()
+    let context: ScriptContext = { variables, activeEnvironmentId: 'dev', updateVariables: stale, workspaceId: 'w1' }
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const { result, rerender } = renderHook(
+      () =>
+        useSendRequestViewModel({
+          readRequest: () => makeRequest({ postScript: 'x' }),
+          scriptContext: context,
+          resetKey: 'w1:r1',
+        }),
+      { wrapper },
+    )
+
+    let sending: Promise<unknown> = Promise.resolve()
+    act(() => {
+      sending = Promise.resolve(result.current.send())
+    })
+    await waitFor(() => expect(requestService.send).toHaveBeenCalled())
+    const pulled = { ...variables, globals: [{ id: 'g1', name: 'teammate', value: '1', secret: false }] }
+    context = { ...context, variables: pulled, updateVariables: fresh }
+    rerender()
+    await act(async () => {
+      answer(okResponse)
+      await sending
+    })
+
+    await waitFor(() => expect(fresh).toHaveBeenCalled())
+    const written: WorkspaceVariables = fresh.mock.calls[0]?.[0]
+    expect(written.globals.map((item) => item.name)).toEqual(['teammate', 'token'])
+    expect(stale).not.toHaveBeenCalled()
+  })
+
   it('keeps the response when the post-script fails, and reports the script error', async () => {
     vi.spyOn(requestService, 'send').mockResolvedValue(okResponse)
     vi.spyOn(requestService, 'runScript').mockResolvedValue(scriptRun({ ok: false, error: 'ReferenceError: nope is not defined' }))
