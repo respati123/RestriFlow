@@ -88,4 +88,29 @@ describe('merge order', () => {
 
     expect(merged.tree[0]).toMatchObject({ children: [{ id: 't' }, { id: 'a' }, { id: 'b' }] })
   })
+
+  it('keeps a reorder made on the other side, and an edit made here', () => {
+    const base: ApiNode[] = [request('a'), request('b'), request('c')]
+    const local: ApiNode[] = [request('a', { url: '/mine' }), request('b'), request('c')]
+    const remote: ApiNode[] = [request('c'), request('a'), request('b')]
+
+    const merged = mergeTreeSnapshots(base, local, remote)
+
+    expect(merged.tree.map((node) => node.id)).toEqual(['c', 'a', 'b'])
+    expect(merged.tree[1]).toMatchObject({ url: '/mine' })
+  })
+
+  it('keeps a request the other side added above its siblings, above them', () => {
+    const base: ApiNode[] = [request('a'), request('b')]
+    const merged = mergeTreeSnapshots(base, [...base, request('mine')], [request('new'), ...base])
+
+    expect(merged.tree.map((node) => node.id)).toEqual(['new', 'a', 'b', 'mine'])
+  })
+
+  it('keeps a reorder made here', () => {
+    const base: ApiNode[] = [request('a'), request('b'), request('c')]
+    const merged = mergeTreeSnapshots(base, [request('b'), request('c'), request('a')], [...base, request('new')])
+
+    expect(merged.tree.map((node) => node.id)).toEqual(['b', 'c', 'a', 'new'])
+  })
 })
