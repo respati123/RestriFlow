@@ -95,6 +95,7 @@ export function useReferenceEditViewModel({
   const options = requestOptions(tree, target?.requestId ? '' : (currentRequest?.id ?? ''))
   const [source, setSource] = useState<Source>('response')
   const [requestId, setRequestId] = useState('')
+  const [requestPickerOpen, setRequestPickerOpen] = useState(false)
   const [attribute, setAttribute] = useState<string>('body')
   const [key, setKey] = useState('$')
   const [triggerKind, setTriggerKind] = useState<TriggerKind>('never')
@@ -110,6 +111,7 @@ export function useReferenceEditViewModel({
     const draft = existing?.draft
     setSource(draft?.source ?? 'response')
     setRequestId(draft?.source === 'response' ? draft.requestId : (target?.requestId ?? options[0]?.id ?? ''))
+    setRequestPickerOpen(false)
     setAttribute(draft?.attribute ?? 'body')
     setKey(draft ? draft.key : '$')
     setTriggerKind(existing?.trigger.kind ?? 'never')
@@ -216,9 +218,19 @@ export function useReferenceEditViewModel({
     requestOptions: options.map((option) => ({
       value: option.id,
       label: `${option.folder ? `[${option.folder}] ` : ''}${option.method} ${option.name}`,
+      name: option.name,
+      method: option.method,
+      folder: option.folder,
     })),
     requestId,
     onRequestChange: setRequestId,
+    // The request list is open only while the form reads a response, which is the only time it is shown.
+    requestPickerOpen: requestPickerOpen && source === 'response',
+    onRequestPickerOpenChange: setRequestPickerOpen,
+    // Escape closes the open request list first, and only then the dialog.
+    onEscapeKeyDown: (event: KeyboardEvent) => {
+      if (requestPickerOpen && source === 'response') event.preventDefault()
+    },
     attributeOptions: (source === 'response' ? responseAttributes : requestAttributes).map((value) => ({
       value,
       label: attributeLabel(value),
