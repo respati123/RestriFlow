@@ -7,6 +7,7 @@ import {
   pullBranch,
   pushBranch,
   switchBranch,
+  withoutRejected,
 } from '@/features/sync/workflows/branch-workflow'
 import type { ApiNode } from '@/shared/models/api-node.model'
 
@@ -239,5 +240,33 @@ describe('turning branches on', () => {
     const remote = api({ enable: vi.fn(async () => []) })
 
     expect(await enableBranches(onMain, [], remote)).toBeNull()
+  })
+})
+
+describe('taking a rejected change out of the working copy', () => {
+  const fromAgent = folder('reports', 'Reports')
+
+  it('removes what the change added, and keeps the uncommitted edits of the user', () => {
+    const mine = [folder('users', 'Users edited'), folder('orders', 'Orders'), fromAgent, folder('mine', 'Mine')]
+
+    const tree = withoutRejected(mine, { before: [...base, fromAgent], after: base })
+
+    expect(names(tree)).toEqual(['Users edited', 'Orders', 'Mine'])
+  })
+
+  it('puts back what the change deleted or renamed', () => {
+    const tree = withoutRejected([folder('users', 'People')], { before: [folder('users', 'People')], after: base })
+
+    expect(names(tree)).toEqual(['Users', 'Orders'])
+  })
+
+  it('keeps an item of the change that the user went on editing', () => {
+    const mine = [...base, folder('reports', 'My reports')]
+
+    expect(names(withoutRejected(mine, { before: [...base, fromAgent], after: base }))).toEqual(['Users', 'Orders', 'My reports'])
+  })
+
+  it('leaves a working copy that never pulled the change as it is', () => {
+    expect(withoutRejected(base, { before: [...base, fromAgent], after: base })).toEqual(base)
   })
 })

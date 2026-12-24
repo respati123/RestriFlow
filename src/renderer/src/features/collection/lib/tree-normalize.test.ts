@@ -17,6 +17,12 @@ describe('normalizeTree', () => {
     expect(request).toMatchObject({ url: 'https://x.test?q=1', params: [{ name: 'q', value: '1', enabled: true }] })
   })
 
+  it('reads the same saved request the same way twice, so an untouched request never looks edited', () => {
+    vi.restoreAllMocks()
+    const saved = [{ id: 'r1', kind: 'request', name: 'Search', method: 'GET', url: 'https://x.test?q=1&q=2' }]
+    expect(normalizeTree(saved)).toEqual(normalizeTree(saved))
+  })
+
   it('migrates the collections-and-requests shape from the previous version into folders', () => {
     const [folder] = normalizeTree([
       { id: 'c1', name: 'Old', requests: [{ id: 'r1', name: 'Ping', method: 'POST', url: 'https://x.test', body: '{}' }] },

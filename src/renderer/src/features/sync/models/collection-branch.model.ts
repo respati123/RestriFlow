@@ -18,7 +18,7 @@ export const branchListResponseSchema = z.object({ branches: z.array(workspaceBr
 export const branchCreateResponseSchema = z.object({ branch: workspaceBranchSchema })
 
 // The whole API docs tree at a branch head. A pull that asks for pending changes also gets the tree with them applied,
-// and their ids, which the next push must name.
+// and their ids, which the next push names.
 export const branchPullResponseSchema = z.object({
   branch: z.object({ id: z.string(), name: z.string() }),
   headCommitId: z.string().nullable(),
@@ -27,6 +27,21 @@ export const branchPullResponseSchema = z.object({
   pendingIds: z.array(z.string()).optional(),
 })
 export type BranchPullRecord = z.infer<typeof branchPullResponseSchema>
+
+// A change an agent left on the branch. It waits until a pushed commit holds it, or someone rejects it.
+// fits is false when the branch moved past it, for example because its folder was deleted.
+const waitingChangeSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  fits: z.boolean(),
+  changes: z.array(z.object({ id: z.string(), name: z.string(), status: z.string() })),
+})
+export type WaitingChange = z.infer<typeof waitingChangeSchema>
+export const waitingChangesResponseSchema = z.object({ pending: z.array(waitingChangeSchema) })
+
+// The branch tree with the waiting changes, before and after one of them was rejected.
+export const rejectedChangeSchema = z.object({ before: z.array(z.unknown()), after: z.array(z.unknown()) })
+export type RejectedChange = z.infer<typeof rejectedChangeSchema>
 
 export const branchPushResponseSchema = z.object({ headCommitId: z.string().nullable() })
 

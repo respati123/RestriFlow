@@ -165,6 +165,11 @@ export const SYNC_TEXT = {
     currentBranch: 'branches.currentBranch',
     back: 'branches.back',
     cloudOption: 'branches.cloudOption',
+    waiting: 'branches.waiting',
+    waitingUnfit: 'branches.waitingUnfit',
+    reject: 'branches.reject',
+    rejectConfirm: 'branches.rejectConfirm',
+    rejected: 'branches.rejected',
   },
   discard: {
     title: 'discard.title',
