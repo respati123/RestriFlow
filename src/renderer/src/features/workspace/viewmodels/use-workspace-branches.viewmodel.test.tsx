@@ -27,6 +27,7 @@ function setup(pushError?: unknown, overrides: Partial<LocalWorkspace> = {}) {
   const setLocalCommits = vi.fn()
   const persistActiveWorkspace = vi.fn(async () => true)
   const report = vi.fn()
+  const setTree = vi.fn()
   const workspace: LocalWorkspace = {
     id: 'w1',
     cloudId: 'c1',
@@ -56,7 +57,7 @@ function setup(pushError?: unknown, overrides: Partial<LocalWorkspace> = {}) {
         tree: workspace.tree,
         workspaceVariables: emptyWorkspaceVariables(),
         localCommits: [commit],
-        setTree: vi.fn(),
+        setTree,
         setLocalCommits,
         persistActiveWorkspace,
         latest: () => ({ workspace, tree: workspace.tree, variables: emptyWorkspaceVariables(), activeEnvironmentId: null }),
@@ -68,7 +69,7 @@ function setup(pushError?: unknown, overrides: Partial<LocalWorkspace> = {}) {
       }),
     { wrapper },
   )
-  return { hook, pushBranch, saveCommit, setLocalCommits, persistActiveWorkspace, report }
+  return { hook, pushBranch, saveCommit, setLocalCommits, persistActiveWorkspace, report, setTree }
 }
 
 describe('useWorkspaceBranchesViewModel pushBranches', () => {
@@ -146,5 +147,95 @@ describe('useWorkspaceBranchesViewModel branch list', () => {
 
     await waitFor(() => expect(persistActiveWorkspace).toHaveBeenCalledWith(expect.objectContaining({ branchId: 'f1' })))
     expect(pullBranch).toHaveBeenCalledWith(expect.objectContaining({ branchId: 'f1' }))
+  })
+})
+
+describe('useWorkspaceBranchesViewModel waiting changes', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const main = { id: 'b1', name: 'main', headCommitId: 'h0', createdBy: 'u1', createdAt: '2026-12-01T00:00:00Z' }
+  const waiting = {
+    id: 'p1',
+    createdAt: '2026-12-24T00:00:00Z',
+    fits: true,
+    changes: [{ id: 'reports', name: 'Reports', status: 'added' as const }],
+  }
+  const reports: ApiNode = { id: 'reports', kind: 'folder', name: 'Reports', children: [] }
+
+  function open(overrides: Partial<LocalWorkspace> = {}) {
+    vi.spyOn(syncService, 'listBranches').mockResolvedValue([main])
+    const list = vi.spyOn(syncService, 'listWaitingChanges').mockResolvedValue([waiting])
+    const world = setup(undefined, overrides)
+    act(() => world.hook.result.current.openBranches())
+    return { ...world, list }
+  }
+
+  it('lists what waits on the branch only while the dialog is open', async () => {
+    vi.spyOn(syncService, 'listBranches').mockResolvedValue([main])
+    const list = vi.spyOn(syncService, 'listWaitingChanges').mockResolvedValue([waiting])
+    const { hook } = setup()
+    await waitFor(() => expect(hook.result.current.dialog.local).toHaveLength(1))
+    expect(list).not.toHaveBeenCalled()
+
+    act(() => hook.result.current.openBranches())
+
+    await waitFor(() => expect(hook.result.current.dialog.waiting?.rows).toHaveLength(1))
+    expect(hook.result.current.dialog.waiting?.rows[0]?.names).toBe('Reports')
+  })
+
+  it('rejects a change only after a confirmation, and takes it out of the working copy', async () => {
+    const mine = users('https://new.test')
+    const { hook, setTree, report } = open({ tree: [mine, reports] })
+    const reject = vi.spyOn(syncService, 'rejectWaitingChange').mockResolvedValue({
+      before: [users('https://old.test'), reports],
+      after: [users('https://old.test')],
+    })
+    await waitFor(() => expect(hook.result.current.dialog.waiting?.rows).toHaveLength(1))
+
+    act(() => hook.result.current.dialog.waiting?.rows[0]?.onReject?.())
+    expect(reject).not.toHaveBeenCalled()
+    await act(async () => hook.result.current.dialog.waiting?.confirm?.onConfirm())
+
+    expect(reject).toHaveBeenCalledWith(expect.objectContaining({ branchId: 'b1', pendingId: 'p1', headCommitId: 'h0' }))
+    await waitFor(() => expect(report).toHaveBeenCalledWith('success', expect.any(String)))
+    const tree = setTree.mock.calls[0]?.[0] as ApiNode[]
+    expect(tree.map((node) => node.name)).toEqual(['Users'])
+    expect(JSON.stringify(tree)).toContain('https://new.test')
+  })
+
+  it('leaves the working copy alone when the cloud refuses, and says why', async () => {
+    const { hook, setTree, report } = open({ tree: [reports] })
+    vi.spyOn(syncService, 'rejectWaitingChange').mockRejectedValue(new ApiError('Reject the later one first.', 409, null))
+    await waitFor(() => expect(hook.result.current.dialog.waiting?.rows).toHaveLength(1))
+
+    act(() => hook.result.current.dialog.waiting?.rows[0]?.onReject?.())
+    await act(async () => hook.result.current.dialog.waiting?.confirm?.onConfirm())
+
+    await waitFor(() => expect(report).toHaveBeenCalledWith('error', 'Reject the later one first.'))
+    expect(setTree).not.toHaveBeenCalled()
+  })
+
+  it('shows a viewer what waits, without Reject', async () => {
+    const { hook } = open({ role: 'viewer' })
+    await waitFor(() => expect(hook.result.current.dialog.waiting?.rows).toHaveLength(1))
+    expect(hook.result.current.dialog.waiting?.rows[0]?.onReject).toBeNull()
+  })
+
+  it('keeps naming the changes it pulled after a push that left them out', async () => {
+    const { hook, pushBranch } = open()
+    vi.spyOn(syncService, 'findCommit').mockResolvedValue({ tree: commit.tree, variables: emptyWorkspaceVariables() })
+    vi.spyOn(syncService, 'pullBranch').mockResolvedValue({
+      branch: { id: 'b1', name: 'main' },
+      headCommitId: 'h0',
+      tree: [users('https://old.test')],
+      pendingTree: [users('https://old.test'), reports],
+      pendingIds: ['p1'],
+    })
+    await act(() => hook.result.current.pullBranches())
+
+    await act(() => hook.result.current.pushBranches())
+    await act(() => hook.result.current.pushBranches())
+
+    expect(pushBranch).toHaveBeenLastCalledWith(expect.objectContaining({ absorbPendingIds: ['p1'] }))
   })
 })

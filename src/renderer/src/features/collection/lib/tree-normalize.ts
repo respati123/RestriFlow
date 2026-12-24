@@ -23,7 +23,12 @@ export function migrateNode(value: unknown): ApiNode | null {
     const body = typeof item.body === 'string' ? item.body : ''
     const url = typeof item.url === 'string' ? item.url : ''
     const storedParams = Array.isArray(item.params) ? item.params.filter(isParamField) : []
-    const parsedUrl = splitUrlParams(url)
+    const split = splitUrlParams(url)
+    // Ids that stay the same on every read, or a request nobody touched looks edited after a pull.
+    const parsedUrl = {
+      ...split,
+      params: split.params.map((param, index) => ({ ...param, id: `${item.id}-param-${index}-${param.name}` })),
+    }
     const params = hasUrlQuery(url)
       ? mergeUrlParamRows(parsedUrl.params, storedParams)
       : Array.isArray(item.params)

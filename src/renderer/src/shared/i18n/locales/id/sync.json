@@ -249,6 +249,11 @@
     "pushed": "{{count}} commit terkirim ke branch.",
     "currentBranch": "Branch yang sedang diikuti",
     "back": "Kembali",
-    "cloudOption": "{{name}} (cloud)"
+    "cloudOption": "{{name}} (cloud)",
+    "waiting": "Perubahan dari agent, menunggu commit",
+    "waitingUnfit": "Sudah tidak cocok dengan branch ini",
+    "reject": "Tolak",
+    "rejectConfirm": "Tolak perubahan ini untuk seluruh tim? Perubahan ini juga dihapus dari perubahan Anda yang belum di-commit. Edit Anda sendiri tetap ada.",
+    "rejected": "Perubahan ditolak."
   }
 }

@@ -17,6 +17,7 @@ import {
   switchBranch,
   syncService,
   type WorkspaceBranch,
+  withoutRejected,
 } from '@/features/sync'
 import { hasUnpushedChanges } from '@/features/workspace/lib/unpushed-changes'
 import { workspaceStorageService } from '@/features/workspace/services/workspace-storage.service'
@@ -67,6 +68,7 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [pendingIds, setPendingIds] = useState<string[]>([])
+  const [rejectingId, setRejectingId] = useState<string | null>(null)
   const session: Session | null =
     input.sessionToken && workspace?.cloudId ? { token: input.sessionToken, cloudId: workspace.cloudId } : null
   const cloudId = session?.cloudId ?? null
@@ -85,6 +87,12 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   const originValue = newFrom || (main?.id ?? '')
   const active = openBranches.find((branch) => branch.id === activeId)
   const activeName = active?.name ?? null
+  const waitingKey = ['sync', 'waiting-changes', cloudId, activeId]
+  const waitingQuery = useQuery({
+    queryKey: waitingKey,
+    queryFn: session && active && open ? () => syncService.listWaitingChanges({ ...session, branchId: active.id }) : skipToken,
+    staleTime: 0,
+  })
   const unpushed = workspace
     ? hasUnpushedChanges({
         localHeadId: workspace.localHeadId ?? null,
@@ -254,7 +262,6 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
       // A push moves the head only. The tree on screen, with anything typed meanwhile, stays.
       const now = onScreen()
       if (now) {
-        setPendingIds([])
         await input.persistActiveWorkspace({
           tree: now.tree,
           variables: now.variables,
@@ -266,7 +273,24 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
           localBranchIds: localBranchIdsWith(now.workspace.branchId ?? null),
         })
       }
+      await queryClient.invalidateQueries({ queryKey: waitingKey })
       report('success', t(SYNC_TEXT.branches.pushed, { count: pushed.pushed.length }))
+    })
+  }
+
+  // Drops an agent's change for the team, and takes it out of the working copy.
+  async function rejectWaiting(pendingId: string) {
+    const started = onScreen()
+    const branchId = started?.workspace.branchId
+    setRejectingId(null)
+    if (!session || !started || !branchId) return
+    await run(async () => {
+      const headCommitId = started.workspace.baseCommitId ?? null
+      const rejected = await syncService.rejectWaitingChange({ ...session, branchId, pendingId, headCommitId })
+      await queryClient.invalidateQueries({ queryKey: waitingKey })
+      const now = stateOnScreen()
+      if (now?.branchId === branchId) await applyState({ ...now, tree: withoutRejected(now.tree, rejected) })
+      report('success', t(SYNC_TEXT.branches.rejected))
     })
   }
 
@@ -333,6 +357,7 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   }
 
   function openDialog() {
+    setRejectingId(null)
     setNewFrom('')
     setCreating(false)
     setSelectedId(null)
@@ -350,6 +375,14 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
   const cloud = enabled ? openBranches.filter((branch) => !localIds.has(branch.id)).map(cloudRow) : []
   // The branch the dropdown shows: the one picked, else the one being followed.
   const selected = [...local, ...cloud].find((row) => row.id === selectedId) ?? local.find((row) => row.current) ?? local[0] ?? null
+  const waitingRows = (waitingQuery.data ?? []).map((change) => ({
+    id: change.id,
+    names: change.changes.map((item) => item.name).join(', '),
+    note: change.fits ? '' : t(SYNC_TEXT.branches.waitingUnfit),
+    onReject: workspace?.role === 'viewer' ? null : () => setRejectingId(change.id),
+  }))
+  const rejecting = waitingRows.find((row) => row.id === rejectingId)
+  const waitingError = waitingQuery.error instanceof Error ? waitingQuery.error.message : ''
   const dialog: BranchDialogProps = {
     open,
     onOpenChange: setOpen,
@@ -391,6 +424,22 @@ export function useWorkspaceBranchesViewModel(input: BranchSyncInput) {
           onCancel: () => setMerge(null),
         }
       : null,
+    waiting:
+      waitingRows.length > 0 || waitingError
+        ? {
+            heading: t(SYNC_TEXT.branches.waiting),
+            error: waitingError,
+            rows: waitingRows,
+            confirm: rejecting
+              ? {
+                  id: rejecting.id,
+                  message: `${rejecting.names || rejecting.note}: ${t(SYNC_TEXT.branches.rejectConfirm)}`,
+                  onConfirm: () => void lock(() => rejectWaiting(rejecting.id)),
+                  onCancel: () => setRejectingId(null),
+                }
+              : null,
+          }
+        : null,
   }
 
   return { openBranches: openDialog, pullBranches, pushBranches, dialog, activeName, activeHeadId: active?.headCommitId ?? null }

@@ -10,6 +10,7 @@ import {
   DialogTitle,
   Input,
   Label,
+  ScrollArea,
   Select,
   SelectContent,
   SelectItem,
@@ -39,6 +40,14 @@ export type BranchMergeConfirm = {
   cancelLabel: string
   onConfirm: () => void
   onCancel: () => void
+}
+
+// What agents left on the branch being followed. onReject is null for a member who cannot push.
+export type WaitingChanges = {
+  heading: string
+  error: string
+  rows: Array<{ id: string; names: string; note: string; onReject: (() => void) | null }>
+  confirm: { id: string; message: string; onConfirm: () => void; onCancel: () => void } | null
 }
 
 export type BranchDialogProps = {
@@ -73,6 +82,8 @@ export type BranchDialogProps = {
     onCreate: () => void
   } | null
   mergeConfirm: BranchMergeConfirm | null
+  // Null when nothing waits.
+  waiting: WaitingChanges | null
 }
 
 // The dropdown and the buttons for the selected branch. Create branch swaps the picker for the form, with Back.
@@ -158,6 +169,71 @@ function BranchPicker({ dialog }: { dialog: BranchDialogProps }): ReactElement |
   )
 }
 
+function WaitingList({ waiting }: { waiting: WaitingChanges }): ReactElement {
+  const { t } = useTranslation('sync')
+  return (
+    <section aria-label={waiting.heading} className="flex min-w-0 flex-col gap-2" data-testid="sync-branch-waiting">
+      <Label>{waiting.heading}</Label>
+      {waiting.error && <p role="alert">{waiting.error}</p>}
+      {waiting.confirm ? (
+        <div className="flex flex-col gap-2" data-testid="sync-branch-waiting-confirm">
+          <p role="status" className="[overflow-wrap:anywhere]">
+            {waiting.confirm.message}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              autoFocus
+              data-testid="sync-branch-waiting-cancel-button"
+              type="button"
+              variant="ghost"
+              onClick={waiting.confirm.onCancel}
+            >
+              {t(SYNC_TEXT.branches.mergeCancel)}
+            </Button>
+            <Button
+              data-testid="sync-branch-waiting-confirm-button"
+              type="button"
+              variant="destructive"
+              onClick={waiting.confirm.onConfirm}
+            >
+              {t(SYNC_TEXT.branches.reject)}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <ScrollArea
+          type="auto"
+          className="max-h-48 [&_[data-radix-scroll-area-viewport]]:max-h-48 [&_[data-radix-scroll-area-viewport]>div]:block!"
+        >
+          <ul className="flex flex-col gap-2">
+            {waiting.rows.map((row) => (
+              <li key={row.id} className="flex items-center justify-between gap-3 pr-3">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {row.names}
+                  {row.note && <span className="block text-xs text-muted-foreground">{row.note}</span>}
+                </span>
+                {row.onReject && (
+                  <Button
+                    aria-label={`${t(SYNC_TEXT.branches.reject)}: ${row.names || row.note}`}
+                    data-testid="sync-branch-waiting-reject-button"
+                    type="button"
+                    className="mt-0! shrink-0"
+                    size="sm"
+                    variant="ghost"
+                    onClick={row.onReject}
+                  >
+                    {t(SYNC_TEXT.branches.reject)}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </ScrollArea>
+      )}
+    </section>
+  )
+}
+
 export function BranchDialogView({ dialog }: { dialog: BranchDialogProps }): ReactElement {
   return (
     <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
@@ -178,6 +254,7 @@ export function BranchDialogView({ dialog }: { dialog: BranchDialogProps }): Rea
             </Button>
           )}
           <BranchPicker dialog={dialog} />
+          {dialog.waiting && <WaitingList waiting={dialog.waiting} />}
           {dialog.mergeConfirm && (
             <div data-testid="sync-branch-merge-confirm">
               <p role="status">

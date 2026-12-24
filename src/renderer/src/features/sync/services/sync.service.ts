@@ -15,7 +15,11 @@ import {
   type MergePreview,
   mergeApplyResponseSchema,
   mergePreviewSchema,
+  type RejectedChange,
+  rejectedChangeSchema,
+  type WaitingChange,
   type WorkspaceBranch,
+  waitingChangesResponseSchema,
 } from '@/features/sync/models/collection-branch.model'
 import { ApiError, apiCall, apiListAll } from '@/lib/api'
 
@@ -129,6 +133,28 @@ export const syncService = {
       body: { commits: input.commits, absorbPendingIds: input.absorbPendingIds },
     })
     return branchPushResponseSchema.parse(data).headCommitId
+  },
+
+  // What agents left on a branch, waiting for a commit.
+  listWaitingChanges: async (input: { token: string; cloudId: string; branchId: string }): Promise<WaitingChange[]> => {
+    const data = await apiCall(`/api/workspaces/${input.cloudId}/branches/${input.branchId}/pending`, { token: input.token })
+    return waitingChangesResponseSchema.parse(data).pending
+  },
+
+  // Drops a waiting change for the whole team. Refused when the branch moved on since headCommitId.
+  rejectWaitingChange: async (input: {
+    token: string
+    cloudId: string
+    branchId: string
+    pendingId: string
+    headCommitId: string | null
+  }): Promise<RejectedChange> => {
+    const data = await apiCall(`/api/workspaces/${input.cloudId}/branches/${input.branchId}/pending/${input.pendingId}/reject`, {
+      token: input.token,
+      method: 'POST',
+      body: { headCommitId: input.headCommitId },
+    })
+    return rejectedChangeSchema.parse(data)
   },
 
   // The commits of one branch, newest first, across every page.

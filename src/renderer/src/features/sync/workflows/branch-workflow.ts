@@ -1,6 +1,6 @@
 import { normalizeTree } from '@/features/collection'
 import { findLocalWork, type RebaseChoices, rebaseLocalWork, type Snapshot } from '@/features/sync/lib/rebase'
-import type { BranchPullRecord, WorkspaceBranch } from '@/features/sync/models/collection-branch.model'
+import type { BranchPullRecord, RejectedChange, WorkspaceBranch } from '@/features/sync/models/collection-branch.model'
 import { mergeTreeSnapshots, type SyncConflict, stripLocalFilePaths } from '@/lib/merge'
 import { emptyWorkspaceVariables } from '@/lib/workspace-variables'
 import type { ApiNode } from '@/shared/models/api-node.model'
@@ -15,7 +15,7 @@ export type BranchState = {
   // The newest local commit of the branch. Null when the branch has none, then the cloud head is the local head.
   localHeadId: string | null
   tree: ApiNode[]
-  // Waiting changes this app pulled and shows as uncommitted. A push that commits them names them.
+  // Waiting changes this app pulled and shows as uncommitted. A push names them, and the cloud commits the ones it finds in the commit.
   pendingIds: string[]
 }
 
@@ -181,4 +181,9 @@ export async function pushBranch(
     state.pendingIds,
   )
   return { headCommitId, pushed: pending.map((commit) => ({ ...commit, pushed: true })) }
+}
+
+// The working tree without a rejected change. What the user did themselves stays, also on an item of the change.
+export function withoutRejected(tree: ApiNode[], rejected: RejectedChange): ApiNode[] {
+  return carryEdits(normalizeTree(rejected.before), tree, normalizeTree(rejected.after))
 }

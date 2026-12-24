@@ -249,6 +249,11 @@
     "pushed": "{{count}} commit(s) pushed to the branch.",
     "currentBranch": "Branch you are on",
     "back": "Back",
-    "cloudOption": "{{name}} (cloud)"
+    "cloudOption": "{{name}} (cloud)",
+    "waiting": "Changes from agents, waiting for a commit",
+    "waitingUnfit": "No longer fits this branch",
+    "reject": "Reject",
+    "rejectConfirm": "Reject this change for the whole team? It is also removed from your uncommitted changes. Your own edits stay.",
+    "rejected": "Change rejected."
   }
 }
